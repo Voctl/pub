@@ -21,6 +21,7 @@ PUBLIC_KEY_DIR=${PUBLIC_KEY_DIR:-"$REPO_ROOT/keys"}
 LOG_DIR=${LOG_DIR:-"$REPO_ROOT/logs"}
 PUBLISH_LOG=${PUBLISH_LOG:-"$LOG_DIR/publish.log"}
 DESCRIPTION=${DESCRIPTION:-"voctl packages for $ALPINE_BRANCH/$REPO_NAME ($ARCH)"}
+RETIRED_PACKAGES=${RETIRED_PACKAGES:-}
 PACKAGER_PUBKEY=${PACKAGER_PUBKEY:-"${PACKAGER_PRIVKEY:-}.pub"}
 
 : "${PACKAGER_PRIVKEY:?set PACKAGER_PRIVKEY to the abuild private key path}"
@@ -50,9 +51,17 @@ tmpdir=$(mktemp -d "${TMPDIR:-/tmp}/voctl-apk.XXXXXX")
 trap 'rm -rf "$tmpdir"' EXIT HUP INT TERM
 : > "$tmpdir/new-packages.list"
 
-# Retain old APK versions so clients using an older index can still fetch them.
+# Retain old APK versions except packages explicitly retired from this repository.
 for package in "$REPO_DIR"/*.apk; do
     [ -f "$package" ] || continue
+    filename=$(basename "$package")
+    retired=0
+    for name in $RETIRED_PACKAGES; do
+        case "$filename" in
+            "$name"-*.apk) retired=1 ;;
+        esac
+    done
+    [ "$retired" -eq 0 ] || continue
     cp -p "$package" "$tmpdir/"
 done
 
@@ -84,6 +93,14 @@ for package in "$tmpdir"/*.apk; do
 done
 
 install -m 0644 "$PACKAGER_PUBKEY" "$PUBLIC_KEY_DIR/$(basename "$PACKAGER_PUBKEY")"
+
+# Remove retired APK files after the replacement index has been prepared.
+for name in $RETIRED_PACKAGES; do
+    for package in "$REPO_DIR/$name"-*.apk; do
+        [ -f "$package" ] || continue
+        rm -f "$package"
+    done
+done
 
 # Replace the index only after all package files are in place.
 install -m 0644 "$tmpdir/APKINDEX.tar.gz" "$REPO_DIR/.APKINDEX.tar.gz.new"

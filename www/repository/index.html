@@ -6,33 +6,53 @@
 <title>Repository | voctl / apk</title>
 </head>
 <body>
-<center>
-<h2>Repository</h2>
-<h3>Alpine Linux 3.25</h3>
-<h3>(main / aarch64)</h3>
+<center><h2>
+Repository
+</h2></center>
+<center><h3>
+Alpine Linux 3.25
+</h3></center>
+<center><h3>
+(main / aarch64)
+</h3></center>
 
-<p>Public key</p>
-<code>doas wget -O /etc/apk/keys/denis-6b368b64.rsa.pub</code><br>
-<code>http://SERVER:8080/keys/denis-6b368b64.rsa.pub</code>
+<center><table><tr><td>
+<b>Public key</b>
+<br>
+&nbsp;&nbsp;&nbsp;&nbsp;<tt>doas wget -O /etc/apk/keys/denis-6b368b64.rsa.pub</tt>
+<br>
+&nbsp;&nbsp;&nbsp;&nbsp;<tt>http://SERVER:8080/keys/denis-6b368b64.rsa.pub</tt>
+<br><br>
+<b>Repository address</b>
+<br>
+&nbsp;&nbsp;&nbsp;&nbsp;<tt>http://SERVER:8080/alpine/v3.25/main</tt>
+<br><br>
+<b>Install</b>
+<br>
+&nbsp;&nbsp;&nbsp;&nbsp;<tt>echo 'http://SERVER:8080/alpine/v3.25/main' | doas tee -a /etc/apk/repositories</tt>
+<br>
+&nbsp;&nbsp;&nbsp;&nbsp;<tt>doas apk update</tt>
+<br>
+&nbsp;&nbsp;&nbsp;&nbsp;<tt>doas apk add voctl-stat</tt>
+<br><br>
+Replace SERVER with the address of the repository host.
+<br><br>
+<a href="/alpine/v3.25/main/aarch64/APKINDEX.tar.gz">APKINDEX.tar.gz</a>
+<br>
+<a href="/">voctl / apk</a>
+</td></tr></table></center>
 
-<p>Repository address</p>
-<code>http://SERVER:8080/alpine/v3.25/main</code>
+<center><table><tr>
+<td><a href="https://alpinelinux.org/"><img src="/badges/alpine.gif" width="88" height="31" alt="Alpine Linux 3.25"></a></td>
+<td><a href="/alpine/v3.25/main/aarch64/APKINDEX.tar.gz"><img src="/badges/apk-signed.gif" width="88" height="31" alt="Signed APK index"></a></td>
+<td><a href="/alpine/v3.25/main/aarch64/"><img src="/badges/aarch64.gif" width="88" height="31" alt="aarch64"></a></td>
+<td><a href="/packages/voctl-stat/"><img src="/badges/c11.gif" width="88" height="31" alt="C11 package"></a></td>
+</tr></table></center>
 
-<p>Install</p>
-<code>echo 'http://SERVER:8080/alpine/v3.25/main' | doas tee -a /etc/apk/repositories</code><br>
-<code>doas apk update</code><br>
-<code>doas apk add voctl-stat</code>
-
-<p>Replace SERVER with the address of the repository host.</p>
-<p><a href="/alpine/v3.25/main/aarch64/APKINDEX.tar.gz">APKINDEX.tar.gz</a></p>
-<p><a href="/">voctl / apk</a></p>
-<p>
-<a href="https://alpinelinux.org/"><img src="/badges/alpine.gif" width="88" height="31" alt="Alpine Linux 3.25"></a>
-<a href="/alpine/v3.25/main/aarch64/APKINDEX.tar.gz"><img src="/badges/apk-signed.gif" width="88" height="31" alt="APK index signed"></a>
-<a href="/alpine/v3.25/main/aarch64/"><img src="/badges/aarch64.gif" width="88" height="31" alt="aarch64"></a>
-</p>
-<p>Copyright © 2026 voctl. All Rights Reserved.</p>
-<p>Comments to <a href="mailto:denisgulmd@proton.me">denisgulmd@proton.me</a>.</p>
-</center>
+<center><font>
+Copyright © 2026 voctl. All Rights Reserved.
+<br>
+Comments to <a href="mailto:denisgulmd@proton.me">denisgulmd@proton.me</a>.
+</font></center>
 </body>
 </html>

@@ -1,0 +1,39 @@
+.TH VOCTL-STAT 1 "December 2026" "voctl-stat 0.1.0" "User Commands"
+.SH NAME
+voctl-stat \- print a compact Linux system summary
+.SH SYNOPSIS
+.B voctl-stat
+.RI [ --help | --version ]
+.SH DESCRIPTION
+.B voctl-stat
+prints the host name, kernel, machine architecture, Alpine release, uptime,
+and memory usage using the Linux procfs interface.
+.PP
+The information reflects the Linux environment visible to the process. When
+run inside PRoot, kernel and procfs values may describe the Android host.
+.SH OPTIONS
+.TP
+.B --help
+Display usage information.
+.TP
+.B --version
+Display the program version.
+.SH FILES
+.TP
+.I /proc/uptime
+System uptime.
+.TP
+.I /proc/meminfo
+Memory statistics.
+.TP
+.I /etc/alpine-release
+Alpine release identifier.
+.SH EXIT STATUS
+.TP
+.B 0
+The report was printed, or a help/version request was handled.
+.TP
+.B 1
+Invalid command-line arguments.
+.SH AUTHOR
+Denis Gulmammadov <https://github.com/Voctl>

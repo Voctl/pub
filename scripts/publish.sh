@@ -1,0 +1,85 @@
+#!/bin/sh
+set -eu
+
+ARCH=${ARCH:-aarch64}
+ALPINE_BRANCH=${ALPINE_BRANCH:-v3.25}
+REPO_NAME=${REPO_NAME:-main}
+REPO_ROOT=${REPO_ROOT:-/srv/apk}
+REPODEST=${REPODEST:-"$HOME/packages"}
+PACKAGE_DIR=${PACKAGE_DIR:-"$REPODEST/$REPO_NAME/$ARCH"}
+REPO_DIR=${REPO_DIR:-"$REPO_ROOT/alpine/$ALPINE_BRANCH/$REPO_NAME/$ARCH"}
+PUBLIC_KEY_DIR=${PUBLIC_KEY_DIR:-"$REPO_ROOT/keys"}
+DESCRIPTION=${DESCRIPTION:-"voctl packages for $ALPINE_BRANCH/$REPO_NAME ($ARCH)"}
+PACKAGER_PUBKEY=${PACKAGER_PUBKEY:-"${PACKAGER_PRIVKEY:-}.pub"}
+
+: "${PACKAGER_PRIVKEY:?set PACKAGER_PRIVKEY to the abuild private key path}"
+
+for command in apk abuild-sign install mktemp; do
+    command -v "$command" >/dev/null 2>&1 || {
+        echo "publish: required command not found: $command" >&2
+        exit 1
+    }
+done
+
+[ -d "$PACKAGE_DIR" ] || {
+    echo "publish: package directory not found: $PACKAGE_DIR" >&2
+    exit 1
+}
+
+[ -r "$PACKAGER_PRIVKEY" ] || {
+    echo "publish: cannot read private key: $PACKAGER_PRIVKEY" >&2
+    exit 1
+}
+
+[ -r "$PACKAGER_PUBKEY" ] || {
+    echo "publish: cannot read public key: $PACKAGER_PUBKEY" >&2
+    exit 1
+}
+
+mkdir -p "$REPO_DIR" "$PUBLIC_KEY_DIR"
+
+tmpdir=$(mktemp -d "${TMPDIR:-/tmp}/voctl-apk.XXXXXX")
+trap 'rm -rf "$tmpdir"' EXIT HUP INT TERM
+
+# Keep old versions so clients can still fetch versions referenced by old indexes.
+for package in "$REPO_DIR"/*.apk; do
+    [ -f "$package" ] || continue
+    cp -p "$package" "$tmpdir/"
+done
+
+new_count=0
+for package in "$PACKAGE_DIR"/*.apk; do
+    [ -f "$package" ] || continue
+    cp -p "$package" "$tmpdir/"
+    new_count=$((new_count + 1))
+done
+
+[ "$new_count" -gt 0 ] || {
+    echo "publish: no APK files found in $PACKAGE_DIR" >&2
+    exit 1
+}
+
+set -- "$tmpdir"/*.apk
+apk index \
+    --description "$DESCRIPTION" \
+    --rewrite-arch "$ARCH" \
+    --output "$tmpdir/APKINDEX.tar.gz" \
+    "$@"
+
+# The signature is embedded in APKINDEX.tar.gz by abuild-sign.
+abuild-sign -k "$PACKAGER_PRIVKEY" "$tmpdir/APKINDEX.tar.gz"
+
+for package in "$tmpdir"/*.apk; do
+    [ -f "$package" ] || continue
+    install -m 0644 "$package" "$REPO_DIR/$(basename "$package")"
+done
+
+install -m 0644 "$PACKAGER_PUBKEY" "$PUBLIC_KEY_DIR/$(basename "$PACKAGER_PUBKEY")"
+
+# Publish the new index last so clients never see a partial index.
+install -m 0644 "$tmpdir/APKINDEX.tar.gz" "$REPO_DIR/.APKINDEX.tar.gz.new"
+mv -f "$REPO_DIR/.APKINDEX.tar.gz.new" "$REPO_DIR/APKINDEX.tar.gz"
+
+printf 'published %s package(s)\n' "$new_count"
+printf 'repository: %s\n' "$REPO_DIR"
+printf 'public key: %s\n' "$PUBLIC_KEY_DIR/$(basename "$PACKAGER_PUBKEY")"

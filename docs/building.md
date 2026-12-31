@@ -30,6 +30,15 @@ For a predictable location, set REPODEST before building:
 
     export REPODEST="$HOME/packages"
     cd main/voctl-stat
+
+In Termux/PRoot, the process supplementary groups may not include the
+abuild group even after changing the primary group. In that environment,
+use doas for abuild's dependency helper:
+
+    export SUDO_APK="doas apk --no-interactive"
+
+Then build:
+
     abuild -r
 
 The package should appear under:
@@ -41,6 +50,9 @@ XDG data directory at ~/.local/share/abuild. Existing installations with
 an older ~/packages directory may continue to use that path. The publish
 script follows the same default selection; set REPODEST or PACKAGE_DIR
 explicitly when your configuration differs.
+
+The APKBUILD installs the manual page as a gzip-compressed file, which is
+required by Alpine's package post-checks.
 
 When changing a package's local source files, refresh and review its source
 checksums:

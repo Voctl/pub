@@ -1,4 +1,4 @@
-# Maintainer: Denis Gulmammadov
+# Maintainer: Denis Gulmammadov <denisgulmd@proton.me>
 pkgname=voctl-stat
 pkgver=0.1.0
 pkgrel=0
@@ -22,6 +22,7 @@ check() {
 package() {
     install -Dm755 "$builddir/$pkgname" "$pkgdir/usr/bin/$pkgname"
     install -Dm644 "$srcdir/$pkgname.1" "$pkgdir/usr/share/man/man1/$pkgname.1"
+    gzip -9 "$pkgdir/usr/share/man/man1/$pkgname.1"
 }
 
 sha512sums="

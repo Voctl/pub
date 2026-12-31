@@ -25,6 +25,7 @@ check: $(PROGRAM)
 	@sh -n scripts/build.sh
 	@sh -n scripts/publish.sh
 	@sh -n scripts/deploy-site.sh
+	@sh -n scripts/generate-site.sh
 	@test -s www/index.html
 	@test -s www/packages/index.html
 	@test -s www/packages/voctl-stat/index.html

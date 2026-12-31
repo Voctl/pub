@@ -19,4 +19,6 @@ rm -f "$SITE_ROOT/favicon-16.png" "$SITE_ROOT/favicon-32.png" \
     "$SITE_ROOT/favicon.svg" "$SITE_ROOT/logo.svg" "$SITE_ROOT/pub.css"
 
 cp -R "$PROJECT_ROOT/www/." "$SITE_ROOT/"
+
+"$PROJECT_ROOT/scripts/generate-site.sh"
 printf 'site deployed to %s\n' "$SITE_ROOT"

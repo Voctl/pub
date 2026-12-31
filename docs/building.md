@@ -26,10 +26,14 @@ Termux/PRoot while keeping abuild's normal dependency handling.
 The script saves the complete build output to /srv/apk/logs/build.log.
 Its exit status is the exit status returned by abuild.
 
-The APKBUILD lives under main/voctl-stat. Alpine uses the parent directory
-as the repository name, so the package is written to:
+Build all packages by running scripts/build.sh from the project root. It
+discovers every main/*/APKBUILD and builds each with abuild -r from its own
+directory. To build one package only, set PACKAGE_DIR:
 
-    $REPODEST/main/aarch64/
+    PACKAGE_DIR="$PROJECT_ROOT/main/voctl-stat" ./scripts/build.sh
+
+Add a new package by creating main/<name>/APKBUILD plus its sources, then run
+the build and publish scripts. No changes to build.sh are needed.
 
 When changing local package source files, refresh and review source checksums:
 

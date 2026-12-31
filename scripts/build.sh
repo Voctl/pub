@@ -2,7 +2,6 @@
 set -u
 
 PROJECT_ROOT=$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd)
-PACKAGE_DIR=${PACKAGE_DIR:-"$PROJECT_ROOT/main/voctl-stat"}
 REPODEST=${REPODEST:-"$HOME/packages"}
 REPO_ROOT=${REPO_ROOT:-/srv/apk}
 BUILD_LOG=${BUILD_LOG:-"$REPO_ROOT/logs/build.log"}
@@ -17,29 +16,62 @@ command -v date >/dev/null 2>&1 || {
     echo "build: date not found" >&2
     exit 1
 }
-[ -f "$PACKAGE_DIR/APKBUILD" ] || {
-    echo "build: APKBUILD not found in $PACKAGE_DIR" >&2
+
+mkdir -p "$(dirname "$BUILD_LOG")"
+
+# Collect package directories.
+pkg_dirs=""
+if [ -n "${PACKAGE_DIR:-}" ]; then
+    [ -f "$PACKAGE_DIR/APKBUILD" ] || {
+        echo "build: APKBUILD not found in $PACKAGE_DIR" >&2
+        exit 1
+    }
+    pkg_dirs="$PACKAGE_DIR"
+else
+    for dir in "$PROJECT_ROOT"/main/*/; do
+        [ -f "$dir/APKBUILD" ] && pkg_dirs="$pkg_dirs $dir"
+    done
+fi
+
+[ -n "$pkg_dirs" ] || {
+    echo "build: no packages found" >&2
     exit 1
 }
 
-mkdir -p "$(dirname "$BUILD_LOG")"
-tmpfile=$(mktemp "${TMPDIR:-/tmp}/voctl-build.XXXXXX")
-trap 'rm -f "$tmpfile"' EXIT HUP INT TERM
+failed=0
+for dir in $pkg_dirs; do
+    dir=${dir%/}
+    [ -f "$dir/APKBUILD" ] || continue
+    name=$(sed -n 's/^pkgname=//p' "$dir/APKBUILD" | head -n 1 | tr -d '"'"'"'')
+    [ -n "$name" ] || name=$(basename "$dir")
 
-cd "$PACKAGE_DIR"
-if abuild -r > "$tmpfile" 2>&1; then
-    status=0
-else
+    tmpfile=$(mktemp "${TMPDIR:-/tmp}/voctl-build.XXXXXX")
+    trap 'rm -f "$tmpfile"' EXIT HUP INT TERM
+
+    (
+        cd "$dir" || exit 1
+        abuild -r
+    ) > "$tmpfile" 2>&1
     status=$?
-fi
 
-cat "$tmpfile"
-{
-    printf '=== %s | package=voctl-stat | status=%s ===\n' \
-        "$(date -u '+%Y-%m-%dT%H:%M:%SZ')" "$status"
     cat "$tmpfile"
-    printf '\n'
-} >> "$BUILD_LOG"
+    {
+        printf '=== %s | package=%s | status=%s ===\n' \
+            "$(date -u '+%Y-%m-%dT%H:%M:%SZ')" "$name" "$status"
+        cat "$tmpfile"
+        printf '\n'
+    } >> "$BUILD_LOG"
+
+    rm -f "$tmpfile"
+    trap - EXIT HUP INT TERM
+
+    if [ "$status" -ne 0 ]; then
+        failed=1
+        echo "build: FAILED $name (exit $status)" >&2
+    else
+        echo "build: ok $name"
+    fi
+done
 
 printf 'build log: %s\n' "$BUILD_LOG"
-exit "$status"
+exit "$failed"

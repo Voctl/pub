@@ -27,10 +27,14 @@ Create an abuild signing key once:
 Keep the private key under ~/.config/abuild. Never copy it into the web root
 or commit it to Git.
 
-Build from the project root:
+Build all packages from the project root:
 
     export REPODEST="$HOME/packages"
     ./scripts/build.sh
+
+Build one package:
+
+    PACKAGE_DIR="$PWD/main/voctl-stat" ./scripts/build.sh
 
 The script runs abuild -r and records the complete build output in
 /srv/apk/logs/build.log. In Termux/PRoot it uses `doas apk` for dependency

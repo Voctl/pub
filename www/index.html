@@ -5,34 +5,59 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>voctl / apk</title>
 <style>
-body { text-align: center; }
-ul { list-style-position: inside; padding: 0; }
+.badges { margin: 1.5em auto 1em; }
+.badge {
+    display: inline-flex;
+    width: 88px;
+    height: 31px;
+    margin: 2px;
+    padding: 2px;
+    box-sizing: border-box;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    vertical-align: middle;
+    border: 1px solid #555;
+    background: #ddd;
+    color: #111;
+    font: bold 9px/1.1 monospace;
+    text-decoration: none;
+    box-shadow: inset 1px 1px #fff, inset -1px -1px #888;
+}
+.badge small { font: 7px/1.1 monospace; }
+pre { display: table; margin: 1em auto; text-align: left; }
 </style>
 </head>
 <body>
-<h1>voctl / apk</h1>
-<p>Alpine Linux 3.25 / aarch64</p>
+<center>
+<h2>voctl / apk</h2>
+<h3>Alpine Linux 3.25</h3>
+<p>(aarch64)</p>
 
-<h2>Packages</h2>
-<p><a href="/packages/voctl-stat/">voctl-stat</a> 0.1.0-r0</p>
-<p><a href="/packages/">All packages</a></p>
+<p><b>Packages</b><br>
+<a href="/packages/voctl-stat/">voctl-stat</a> 0.1.0-r0,
+<a href="/packages/">all packages</a></p>
 
-<h2>Repository</h2>
-<p><a href="/alpine/v3.25/main/aarch64/APKINDEX.tar.gz">APKINDEX.tar.gz</a></p>
-<p><a href="/repository/">Setup instructions</a></p>
+<p><b>Repository</b><br>
+<a href="/alpine/v3.25/main/aarch64/APKINDEX.tar.gz">APKINDEX.tar.gz</a>,
+<a href="/repository/">installation instructions</a></p>
 
-<h2>Logs</h2>
-<p><a href="/raw-logs/build.log">Build</a> /
-<a href="/raw-logs/publish.log">Publish</a></p>
-<p><a href="/logs/">Log index</a></p>
+<p><b>Logs</b><br>
+<a href="/raw-logs/build.log">build</a>,
+<a href="/raw-logs/publish.log">publish</a></p>
 
-<h2>Source</h2>
-<p><a href="https://github.com/Voctl/pub">github.com/Voctl/pub</a></p>
+<p><b>Source</b><br>
+<a href="https://github.com/Voctl/pub">github.com/Voctl/pub</a></p>
 
-<hr>
-<p><small>[ <a href="https://alpinelinux.org/">Alpine Linux 3.25</a> ] [ aarch64 ] [ APKINDEX signed ]</small></p>
+<div class="badges">
+<a class="badge" href="https://alpinelinux.org/"><span>ALPINE LINUX</span><small>3.25</small></a>
+<a class="badge" href="/alpine/v3.25/main/aarch64/APKINDEX.tar.gz"><span>APK INDEX</span><small>SIGNED</small></a>
+<a class="badge" href="/alpine/v3.25/main/aarch64/"><span>ARCH</span><small>aarch64 / ARM64</small></a>
+<a class="badge" href="https://nginx.org/"><span>POWERED BY</span><small>nginx</small></a>
+<a class="badge" href="https://github.com/Voctl/pub/tree/main/main/voctl-stat"><span>WRITTEN IN</span><small>C11</small></a>
+</div>
 <p>Copyright © 2026 voctl. All Rights Reserved.</p>
 <p>Comments to <a href="mailto:denisgulmd@proton.me">denisgulmd@proton.me</a>.</p>
-
+</center>
 </body>
 </html>

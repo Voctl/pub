@@ -24,6 +24,16 @@ DESCRIPTION=${DESCRIPTION:-"voctl packages for $ALPINE_BRANCH/$REPO_NAME ($ARCH)
 RETIRED_PACKAGES=${RETIRED_PACKAGES:-}
 PACKAGER_PUBKEY=${PACKAGER_PUBKEY:-"${PACKAGER_PRIVKEY:-}.pub"}
 
+is_retired_package() {
+    filename=$1
+    for name in $RETIRED_PACKAGES; do
+        case "$filename" in
+            "$name"-*.apk) return 0 ;;
+        esac
+    done
+    return 1
+}
+
 : "${PACKAGER_PRIVKEY:?set PACKAGER_PRIVKEY to the abuild private key path}"
 
 for command in apk abuild-sign install mktemp date; do
@@ -55,19 +65,19 @@ trap 'rm -rf "$tmpdir"' EXIT HUP INT TERM
 for package in "$REPO_DIR"/*.apk; do
     [ -f "$package" ] || continue
     filename=$(basename "$package")
-    retired=0
-    for name in $RETIRED_PACKAGES; do
-        case "$filename" in
-            "$name"-*.apk) retired=1 ;;
-        esac
-    done
-    [ "$retired" -eq 0 ] || continue
+    if is_retired_package "$filename"; then
+        continue
+    fi
     cp -p "$package" "$tmpdir/"
 done
 
 new_count=0
 for package in "$PACKAGE_DIR"/*.apk; do
     [ -f "$package" ] || continue
+    filename=$(basename "$package")
+    if is_retired_package "$filename"; then
+        continue
+    fi
     cp -p "$package" "$tmpdir/"
     printf '%s\n' "$(basename "$package")" >> "$tmpdir/new-packages.list"
     new_count=$((new_count + 1))
@@ -94,17 +104,17 @@ done
 
 install -m 0644 "$PACKAGER_PUBKEY" "$PUBLIC_KEY_DIR/$(basename "$PACKAGER_PUBKEY")"
 
-# Remove retired APK files after the replacement index has been prepared.
+# Replace the index only after all package files are in place.
+install -m 0644 "$tmpdir/APKINDEX.tar.gz" "$REPO_DIR/.APKINDEX.tar.gz.new"
+mv -f "$REPO_DIR/.APKINDEX.tar.gz.new" "$REPO_DIR/APKINDEX.tar.gz"
+
+# Remove retired APK files from both the repository and local build cache.
 for name in $RETIRED_PACKAGES; do
-    for package in "$REPO_DIR/$name"-*.apk; do
+    for package in "$REPO_DIR/$name"-*.apk "$PACKAGE_DIR/$name"-*.apk; do
         [ -f "$package" ] || continue
         rm -f "$package"
     done
 done
-
-# Replace the index only after all package files are in place.
-install -m 0644 "$tmpdir/APKINDEX.tar.gz" "$REPO_DIR/.APKINDEX.tar.gz.new"
-mv -f "$REPO_DIR/.APKINDEX.tar.gz.new" "$REPO_DIR/APKINDEX.tar.gz"
 
 {
     printf '=== %s ===\n' "$(date -u '+%Y-%m-%dT%H:%M:%SZ')"

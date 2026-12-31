@@ -1,4 +1,4 @@
-voctl/apk
+pub
 =========
 
 A small, self-hosted package repository for Alpine Linux.

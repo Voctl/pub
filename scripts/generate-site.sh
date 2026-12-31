@@ -37,6 +37,7 @@ BEGIN { RS=""; FS="\n" }
 }
 ' "$tmpdir/APKINDEX" > "$tmpdir/packages.tsv"
 
+rm -rf "$SITE_ROOT/packages"
 mkdir -p "$SITE_ROOT/packages"
 
 # Catalogue index

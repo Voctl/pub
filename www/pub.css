@@ -1,15 +1,15 @@
 body {
-	max-width: 48rem;
-	margin: 2.5rem auto;
-	padding: 0 1.25rem;
+	max-width: 48em;
+	margin: 2em auto;
+	padding: 0 1em;
 	color: #222;
 	background: #fff;
-	font: 16px/1.5 Georgia, "Times New Roman", serif;
+	font: 1rem/1.4 serif;
 }
 
 header h1 {
 	margin: 0;
-	font-size: 1.8rem;
+	font-size: 1.5em;
 	font-weight: normal;
 }
 
@@ -19,37 +19,35 @@ header h1 a {
 }
 
 header p {
-	margin: .3rem 0;
+	margin: .25em 0;
 }
 
 .crumb {
+	margin-bottom: .4em;
 	color: #666;
-	font-size: .9rem;
+	font-size: .9em;
 }
 
 nav {
-	margin: 1.35rem 0 .8rem;
-	font-size: .92rem;
+	margin: 1em 0 .75em;
 }
 
 nav a {
-	margin-right: .65rem;
-	white-space: nowrap;
+	margin-right: .6em;
 }
 
 hr {
 	border: 0;
-	border-top: 1px solid #bbb;
+	border-top: 1px solid #aaa;
 }
 
 main {
-	margin-top: 1.4rem;
+	margin-top: 1em;
 }
 
 h2 {
-	margin: 1.45rem 0 .35rem;
-	font-size: 1rem;
-	font-weight: bold;
+	margin: 1.2em 0 .3em;
+	font-size: 1.05em;
 }
 
 p {
@@ -57,26 +55,24 @@ p {
 }
 
 ul {
-	margin: .4rem 0;
-	padding-left: 1.35rem;
+	margin: .35em 0 .8em;
+	padding-left: 1.4em;
 }
 
 li {
-	margin: .3rem 0;
-}
-
-a {
-	color: #0645ad;
-}
-
-a:visited {
-	color: #551a8b;
+	margin: .15em 0;
 }
 
 footer {
-	margin-top: 2.5rem;
-	padding-top: .5rem;
+	margin-top: 1.5em;
+	padding-top: .35em;
 	border-top: 1px solid #ddd;
 	color: #666;
-	font-size: .85rem;
+	font-size: .9em;
+}
+
+@media (max-width: 50em) {
+	body {
+		margin: 1em auto;
+	}
 }

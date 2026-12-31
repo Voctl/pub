@@ -1,38 +1,30 @@
 <!doctype html>
 <html lang="en">
 <head>
-    <meta charset="utf-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1">
-    <meta name="color-scheme" content="light dark">
-    <link rel="stylesheet" href="/style.css">
-    <title>Repository | voctl / apk</title>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Repository | voctl / apk</title>
 </head>
 <body>
-<header>
-    <a class="brand" href="/">voctl / apk</a>
-    <nav aria-label="Primary">
-        <a href="/packages/">packages</a>
-        <a href="/logs/">logs</a>
-        <a href="/repository/" aria-current="page">repository</a>
-        <a href="https://github.com/Voctl/pub">source</a>
-    </nav>
-</header>
-<main>
-<h1>repository</h1>
-<p>Alpine Linux 3.25 · aarch64 · main</p>
-<h2>key</h2>
+<p><a href="/">voctl / apk</a></p>
+<h1>Repository</h1>
+<p>Alpine Linux 3.25 / aarch64 / main</p>
+
+<h2>Public key</h2>
 <pre>doas wget -O /etc/apk/keys/denis-6b368b64.rsa.pub \
     http://SERVER:8080/keys/denis-6b368b64.rsa.pub</pre>
-<h2>repository</h2>
+
+<h2>Repository address</h2>
+<pre>http://SERVER:8080/alpine/v3.25/main</pre>
+
+<h2>Install</h2>
 <pre>echo 'http://SERVER:8080/alpine/v3.25/main' | \
     doas tee -a /etc/apk/repositories
 
 doas apk update
 doas apk add voctl-stat</pre>
-<p class="muted">Replace SERVER with the host address. Use HTTPS on public networks.</p>
+
+<p>Replace SERVER with the address of the repository host.</p>
 <p><a href="/alpine/v3.25/main/aarch64/APKINDEX.tar.gz">APKINDEX.tar.gz</a></p>
-</main>
-<hr>
-<footer>Alpine Linux 3.25 · aarch64</footer>
 </body>
 </html>

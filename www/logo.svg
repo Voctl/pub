@@ -1,0 +1,41 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120" role="img" aria-label="pub mascot">
+  <!-- original hand-drawn archivist mascot for pub -->
+  <defs>
+    <filter id="ink" x="-5%" y="-5%" width="110%" height="110%">
+      <feTurbulence type="fractalNoise" baseFrequency="0.9" numOctaves="3" result="noise"/>
+      <feDisplacementMap in="SourceGraphic" in2="noise" scale="1.2" xChannelSelector="R" yChannelSelector="G"/>
+    </filter>
+  </defs>
+
+  <!-- book pages (warm parchment) behind the creature -->
+  <path d="M 22 52 Q 22 78 36 82 Q 40 84 44 68 Q 52 56 52 48 Q 52 42 44 42 Q 38 42 34 50 Q 30 56 24 54 Q 22 52 22 52" fill="#f5ede0" stroke="#1a1a1a" stroke-width="1.2"/>
+  <path d="M 62 52 Q 62 78 48 82 Q 44 84 40 68 Q 32 56 32 48 Q 32 42 40 42 Q 46 42 50 50 Q 54 56 60 54 Q 62 52 62 52" fill="#f5ede0" stroke="#1a1a1a" stroke-width="1.2"/>
+
+  <!-- creature body -->
+  <ellipse cx="46" cy="60" rx="13" ry="10" fill="#e8dfc8" stroke="#1a1a1a" stroke-width="1.4"/>
+  <!-- left arm -->
+  <path d="M 34 58 Q 30 58 28 64 Q 26 68 30 72 Q 34 72 36 66" fill="none" stroke="#1a1a1a" stroke-width="1.6"/>
+  <!-- right arm -->
+  <path d="M 58 58 Q 62 58 64 64 Q 66 68 62 72 Q 58 72 56 66" fill="none" stroke="#1a1a1a" stroke-width="1.6"/>
+
+  <!-- head -->
+  <path d="M 46 42 Q 36 42 34 46 Q 32 50 36 54 Q 40 58 46 58 Q 52 58 56 54 Q 58 50 56 46 Q 54 42 46 42" fill="#f5ede0" stroke="#1a1a1a" stroke-width="1.6"/>
+
+  <!-- eyes -->
+  <circle cx="40" cy="47" r="1.6" fill="#1a1a1a"/>
+  <circle cx="52" cy="47" r="1.6" fill="#1a1a1a"/>
+
+  <!-- smile -->
+  <path d="M 43 52 Q 46 55 49 52" fill="none" stroke="#1a1a1a" stroke-width="1.4" stroke-linecap="round"/>
+
+  <!-- antennae / page curls -->
+  <path d="M 38 42 Q 34 36 32 40 Q 30 42 34 44" fill="none" stroke="#1a1a1a" stroke-width="1.2"/>
+  <path d="M 54 42 Q 58 36 60 40 Q 62 42 58 44" fill="none" stroke="#1a1a1a" stroke-width="1.2"/>
+
+  <!-- feet -->
+  <path d="M 38 70 Q 36 72 40 73 Q 44 72 42 70" fill="none" stroke="#1a1a1a" stroke-width="1.6" stroke-linecap="round"/>
+  <path d="M 52 70 Q 54 72 50 73 Q 46 72 48 70" fill="none" stroke="#1a1a1a" stroke-width="1.6" stroke-linecap="round"/>
+
+  <!-- small bookmark / tassel on head -->
+  <path d="M 46 38 Q 46 32 50 34 Q 46 36 46 38" fill="#b08d57" stroke="#1a1a1a" stroke-width="1"/>
+</svg>

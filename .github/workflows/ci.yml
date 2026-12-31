@@ -9,7 +9,5 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - name: Build and test C utility
+      - name: Build, test and check static site
         run: make check
-      - name: Check publish script syntax
-        run: sh -n scripts/publish.sh

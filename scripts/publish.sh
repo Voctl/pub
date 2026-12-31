@@ -7,7 +7,6 @@ REPO_NAME=${REPO_NAME:-main}
 REPO_ROOT=${REPO_ROOT:-/srv/apk}
 XDG_ABUILD_REPODEST=${XDG_DATA_HOME:-$HOME/.local/share}/abuild
 
-# Match abuild's default REPODEST selection, unless the caller overrides it.
 if [ -n "${REPODEST:-}" ]; then
     :
 elif [ ! -d "$XDG_ABUILD_REPODEST" ] && [ -d "$HOME/packages" ]; then
@@ -19,12 +18,14 @@ fi
 PACKAGE_DIR=${PACKAGE_DIR:-"$REPODEST/$REPO_NAME/$ARCH"}
 REPO_DIR=${REPO_DIR:-"$REPO_ROOT/alpine/$ALPINE_BRANCH/$REPO_NAME/$ARCH"}
 PUBLIC_KEY_DIR=${PUBLIC_KEY_DIR:-"$REPO_ROOT/keys"}
+LOG_DIR=${LOG_DIR:-"$REPO_ROOT/logs"}
+PUBLISH_LOG=${PUBLISH_LOG:-"$LOG_DIR/publish.log"}
 DESCRIPTION=${DESCRIPTION:-"voctl packages for $ALPINE_BRANCH/$REPO_NAME ($ARCH)"}
 PACKAGER_PUBKEY=${PACKAGER_PUBKEY:-"${PACKAGER_PRIVKEY:-}.pub"}
 
 : "${PACKAGER_PRIVKEY:?set PACKAGER_PRIVKEY to the abuild private key path}"
 
-for command in apk abuild-sign install mktemp; do
+for command in apk abuild-sign install mktemp date; do
     command -v "$command" >/dev/null 2>&1 || {
         echo "publish: required command not found: $command" >&2
         exit 1
@@ -35,23 +36,21 @@ done
     echo "publish: package directory not found: $PACKAGE_DIR" >&2
     exit 1
 }
-
 [ -r "$PACKAGER_PRIVKEY" ] || {
     echo "publish: cannot read private key: $PACKAGER_PRIVKEY" >&2
     exit 1
 }
-
 [ -r "$PACKAGER_PUBKEY" ] || {
     echo "publish: cannot read public key: $PACKAGER_PUBKEY" >&2
     exit 1
 }
 
-mkdir -p "$REPO_DIR" "$PUBLIC_KEY_DIR"
-
+mkdir -p "$REPO_DIR" "$PUBLIC_KEY_DIR" "$LOG_DIR"
 tmpdir=$(mktemp -d "${TMPDIR:-/tmp}/voctl-apk.XXXXXX")
 trap 'rm -rf "$tmpdir"' EXIT HUP INT TERM
+: > "$tmpdir/new-packages.list"
 
-# Keep old versions so clients can still fetch versions referenced by old indexes.
+# Retain old APK versions so clients using an older index can still fetch them.
 for package in "$REPO_DIR"/*.apk; do
     [ -f "$package" ] || continue
     cp -p "$package" "$tmpdir/"
@@ -61,6 +60,7 @@ new_count=0
 for package in "$PACKAGE_DIR"/*.apk; do
     [ -f "$package" ] || continue
     cp -p "$package" "$tmpdir/"
+    printf '%s\n' "$(basename "$package")" >> "$tmpdir/new-packages.list"
     new_count=$((new_count + 1))
 done
 
@@ -76,7 +76,6 @@ apk index \
     --output "$tmpdir/APKINDEX.tar.gz" \
     "$@"
 
-# The signature is embedded in APKINDEX.tar.gz by abuild-sign.
 abuild-sign -k "$PACKAGER_PRIVKEY" "$tmpdir/APKINDEX.tar.gz"
 
 for package in "$tmpdir"/*.apk; do
@@ -86,10 +85,21 @@ done
 
 install -m 0644 "$PACKAGER_PUBKEY" "$PUBLIC_KEY_DIR/$(basename "$PACKAGER_PUBKEY")"
 
-# Publish the new index last so clients never see a partial index.
+# Replace the index only after all package files are in place.
 install -m 0644 "$tmpdir/APKINDEX.tar.gz" "$REPO_DIR/.APKINDEX.tar.gz.new"
 mv -f "$REPO_DIR/.APKINDEX.tar.gz.new" "$REPO_DIR/APKINDEX.tar.gz"
+
+{
+    printf '=== %s ===\n' "$(date -u '+%Y-%m-%dT%H:%M:%SZ')"
+    printf 'repository: %s/%s/%s\n' "$ALPINE_BRANCH" "$REPO_NAME" "$ARCH"
+    printf 'published: %s package(s)\n' "$new_count"
+    while IFS= read -r package; do
+        [ -n "$package" ] && printf '  %s\n' "$package"
+    done < "$tmpdir/new-packages.list"
+    printf '\n'
+} >> "$PUBLISH_LOG"
 
 printf 'published %s package(s)\n' "$new_count"
 printf 'repository: %s\n' "$REPO_DIR"
 printf 'public key: %s\n' "$PUBLIC_KEY_DIR/$(basename "$PACKAGER_PUBKEY")"
+printf 'log: %s\n' "$PUBLISH_LOG"

@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="en">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="color-scheme" content="light dark">
+    <link rel="stylesheet" href="/style.css">
+    <title>Logs | voctl / apk</title>
+</head>
+<body>
+<header>
+    <p class="brand"><a href="/">voctl / apk</a></p>
+    <p class="tagline">a small package repository for Alpine Linux</p>
+</header>
+<nav aria-label="Primary">
+    <a href="/">home</a>
+    <a href="/packages/">packages</a>
+    <a href="/logs/" aria-current="page">logs</a>
+    <a href="/repository/">repository</a>
+    <a href="https://github.com/Voctl/pub">source</a>
+</nav>
+<main>
+<h1>Logs</h1>
+<p>Plain-text records from the build and publishing scripts. New entries are appended after each run.</p>
+<h2>Build</h2>
+<p><a href="/raw-logs/build.log">build.log</a> <span class="muted">complete output from scripts/build.sh</span></p>
+<h2>Publish</h2>
+<p><a href="/raw-logs/publish.log">publish.log</a> <span class="muted">package names, architecture and publish timestamps</span></p>
+<p class="muted">Logs are generated on the repository host. They do not contain signing private keys.</p>
+</main>
+<hr>
+<footer>
+    served by nginx · Alpine Linux 3.25 · aarch64<br>
+    no javascript · no trackers · no external assets
+</footer>
+</body>
+</html>

@@ -1,49 +1,48 @@
-Hosting the repository
-======================
+Hosting the site and repository
+===============================
 
-The repository is a static directory tree. Nginx does not need to execute
-anything; it only serves package files, the signed index and the public key.
+The site and package repository share one Nginx server block.
 
-Create a document root writable by the account that runs publish.sh:
+The website is copied to /srv/pub. Package files, public keys and logs live
+under /srv/apk and are exposed through separate URL prefixes.
 
-    doas mkdir -p /srv/apk
-    doas chown -R "$USER":"$(id -gn)" /srv/apk
-    chmod 755 /srv/apk
+Deploy the site:
 
-Install the Nginx server block:
+    doas ./scripts/deploy-site.sh
 
-    doas cp nginx/apk.conf /etc/nginx/http.d/apk.conf
+Install the Nginx server block. This replaces the previous pub.conf; it
+preserves the same port and site root while adding package, key and log
+locations:
+
+    doas cp nginx/apk.conf /etc/nginx/http.d/pub.conf
     doas nginx -t
     doas nginx -s reload
 
-The example listens on TCP port 8080 and serves /srv/apk. Check that no
-other server block already owns the same listen address.
+The default URLs are:
 
-Publish packages and the index:
+    /                         static website
+    /packages/                package catalogue
+    /logs/                    log links page
+    /raw-logs/build.log       full abuild output from scripts/build.sh
+    /raw-logs/publish.log     package publish events
+    /alpine/v3.25/main/       APK repository
+    /keys/                    public signing keys
 
-    export PACKAGER_PRIVKEY="$HOME/.abuild/your-key-name.rsa"
-    ./scripts/publish.sh
+The Nginx aliases map those URLs to:
 
-The default document tree is:
+    /srv/pub/                 website files
+    /srv/apk/logs/             build and publish logs
+    /srv/apk/alpine/           APK files and indexes
+    /srv/apk/keys/             public keys
 
-    /srv/apk/
-      keys/
-        your-key-name.rsa.pub
-      alpine/
-        v3.25/
-          main/
-            aarch64/
-              APKINDEX.tar.gz
-              voctl-stat-0.1.0-r0.apk
+The raw log directory is not listed. The two named log files are served as
+text/plain. The build and publish scripts create the files when they run.
 
-Set REPO_ROOT, REPO_DIR or PUBLIC_KEY_DIR to use a different layout.
+For a local test, use:
 
-For a LAN-only test, visit:
+    curl -I http://127.0.0.1:8080/
+    curl -I http://127.0.0.1:8080/logs/
+    curl -I http://127.0.0.1:8080/raw-logs/publish.log
+    curl -I http://127.0.0.1:8080/alpine/v3.25/main/aarch64/APKINDEX.tar.gz
 
-    http://SERVER_ADDRESS:8080/
-
-For a public repository, use HTTPS. A common arrangement is to terminate
-TLS at a reverse proxy and keep this Nginx instance reachable only from that
-proxy. Android battery optimisation and network changes can also interrupt
-a phone-hosted service, so treat the phone as a small homelab node rather
-than a highly available mirror.
+For public hosting, use HTTPS through a TLS-terminating reverse proxy.

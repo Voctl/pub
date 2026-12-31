@@ -1,0 +1,73 @@
+:root {
+    color-scheme: light dark;
+    --bg: #fafafa;
+    --fg: #222;
+    --muted: #666;
+    --line: #ccc;
+    --link: #0645ad;
+    --code: #eee;
+    font-family: "SFMono-Regular", "Cascadia Mono", "Liberation Mono", monospace;
+}
+@media (prefers-color-scheme: dark) {
+    :root {
+        --bg: #171717;
+        --fg: #ddd;
+        --muted: #999;
+        --line: #444;
+        --link: #8ab4f8;
+        --code: #242424;
+    }
+}
+* { box-sizing: border-box; }
+html { background: var(--bg); }
+body {
+    max-width: 54rem;
+    margin: 3.5rem auto;
+    padding: 0 1.4rem;
+    color: var(--fg);
+    background: var(--bg);
+    font-size: 14px;
+    line-height: 1.65;
+}
+a { color: var(--link); text-decoration: underline; text-underline-offset: 2px; }
+a:hover, a:focus-visible { text-decoration-thickness: 2px; }
+header { margin-bottom: 1.5rem; }
+.brand { margin: 0; font-size: 1.25rem; font-weight: 700; letter-spacing: -0.06em; }
+.brand a { color: var(--fg); text-decoration: none; }
+.tagline { margin: .15rem 0 0; color: var(--muted); font-size: .82rem; }
+nav {
+    padding: .55rem 0;
+    margin: 1.1rem 0 2rem;
+    border-top: 1px solid var(--line);
+    border-bottom: 1px solid var(--line);
+}
+nav a { margin-right: 1.1rem; white-space: nowrap; }
+nav a[aria-current="page"] { color: var(--fg); text-decoration: none; }
+h1 { margin: 0 0 1rem; font-size: 1.45rem; letter-spacing: -.05em; }
+h2 { margin: 2rem 0 .5rem; padding-bottom: .25rem; border-bottom: 1px solid var(--line); font-size: 1rem; }
+p { margin: .7rem 0; }
+small, .muted { color: var(--muted); }
+code, pre { background: var(--code); }
+code { padding: .1rem .25rem; }
+pre {
+    overflow-x: auto;
+    padding: .8rem 1rem;
+    border-left: 2px solid var(--line);
+    line-height: 1.5;
+}
+table { width: 100%; border-collapse: collapse; margin: .8rem 0 1.2rem; }
+th, td { padding: .45rem .55rem; border-bottom: 1px solid var(--line); text-align: left; }
+th { color: var(--muted); font-weight: 400; }
+td:last-child, th:last-child { text-align: right; }
+dl { display: grid; grid-template-columns: 8rem 1fr; gap: .35rem 1rem; }
+dt { color: var(--muted); }
+dd { margin: 0; }
+hr { border: 0; border-top: 1px solid var(--line); margin: 2rem 0 1rem; }
+footer { margin: 2rem 0; color: var(--muted); font-size: .78rem; }
+@media (max-width: 35rem) {
+    body { margin: 1.5rem auto; padding: 0 1rem; }
+    nav a { display: inline-block; margin: .15rem .8rem .15rem 0; }
+    dl { grid-template-columns: 1fr; gap: 0; }
+    dd { margin-bottom: .65rem; }
+    th, td { padding: .4rem .2rem; font-size: .82rem; }
+}

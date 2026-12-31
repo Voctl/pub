@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="en">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="color-scheme" content="light dark">
+    <link rel="stylesheet" href="/style.css">
+    <title>Repository | voctl / apk</title>
+</head>
+<body>
+<header>
+    <p class="brand"><a href="/">voctl / apk</a></p>
+    <p class="tagline">a small package repository for Alpine Linux</p>
+</header>
+<nav aria-label="Primary">
+    <a href="/">home</a>
+    <a href="/packages/">packages</a>
+    <a href="/logs/">logs</a>
+    <a href="/repository/" aria-current="page">repository</a>
+    <a href="https://github.com/Voctl/pub">source</a>
+</nav>
+<main>
+<h1>Repository</h1>
+<p>Alpine Linux 3.25 · aarch64 · main</p>
+<h2>Trust the signing key</h2>
+<p>Install the repository's public key. The private key never leaves the build account.</p>
+<pre>doas wget -O /etc/apk/keys/denis-6b368b64.rsa.pub \
+    http://SERVER:8080/keys/denis-6b368b64.rsa.pub</pre>
+<h2>Add the repository</h2>
+<pre>echo 'http://SERVER:8080/alpine/v3.25/main' | \
+    doas tee -a /etc/apk/repositories
+
+doas apk update
+doas apk add voctl-stat</pre>
+<p>Replace <code>SERVER</code> with the host's LAN address or public hostname. Use HTTPS when exposing the repository to the public internet.</p>
+<h2>Repository index</h2>
+<p><a href="/alpine/v3.25/main/aarch64/APKINDEX.tar.gz">APKINDEX.tar.gz</a></p>
+
+</main>
+<hr>
+<footer>
+    served by nginx · Alpine Linux 3.25 · aarch64<br>
+    no javascript · no trackers · no external assets
+</footer>
+</body>
+</html>

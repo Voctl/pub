@@ -8,7 +8,8 @@ Create a key once on the build host:
 
     abuild-keygen -a -i
 
-The key pair is stored under ~/.abuild. The private key is used by
+The key pair is normally stored under ~/.config/abuild on systems using the
+default XDG configuration directory. The private key is used by
 scripts/publish.sh. The matching public key is copied to:
 
     /srv/apk/keys/
@@ -17,13 +18,13 @@ The public key is safe to distribute. The private key is not. Never commit
 the private key, place it in the Nginx document root, or paste it into an
 issue or chat. Keep an offline backup and restrict its permissions.
 
-The publish script requires:
+Set the path printed by abuild-keygen:
 
-    PACKAGER_PRIVKEY=/path/to/name.rsa
+    export PACKAGER_PRIVKEY="$HOME/.config/abuild/your-key-name.rsa"
 
-It expects the matching public key at the same path with .pub appended,
-unless PACKAGER_PUBKEY is set explicitly. It signs the index before
-publishing it and installs only the public key into the web root.
+The publish script expects the matching public key at the same path with
+.pub appended, unless PACKAGER_PUBKEY is set explicitly. It signs the index
+before publishing it and installs only the public key into the web root.
 
 Clients must install the public key into /etc/apk/keys before adding this
 repository. See clients.md.

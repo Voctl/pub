@@ -50,6 +50,10 @@ Create a signing key:
 
     abuild-keygen -a -i
 
+The key is normally stored under `~/.config/abuild/` on systems using the
+default XDG configuration directory. Keep the private key private and back
+it up somewhere offline.
+
 Build the example package. Set REPODEST explicitly so the package location
 is predictable:
 
@@ -65,10 +69,11 @@ Publish
 
 Return to the repository root, prepare a writable document root and configure
 Nginx as described in [docs/hosting.md](docs/hosting.md). Then set the path
-to the private signing key created by abuild-keygen:
+to the private signing key created by abuild-keygen. Use the actual filename
+printed by abuild-keygen:
 
     cd ../..
-    export PACKAGER_PRIVKEY="$HOME/.abuild/your-key-name.rsa"
+    export PACKAGER_PRIVKEY="$HOME/.config/abuild/your-key-name.rsa"
     ./scripts/publish.sh
 
 The script keeps previously published APK versions, copies new packages,

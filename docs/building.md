@@ -18,8 +18,9 @@ Generate a signing key:
 
     abuild-keygen -a -i
 
-The key pair is stored under ~/.abuild. Keep the private key private and
-back it up somewhere offline. Do not put it in this Git repository.
+The key pair is normally stored under ~/.config/abuild on systems using the
+default XDG configuration directory. Keep the private key private and back
+it up somewhere offline. Do not put it in this Git repository.
 
 The APKBUILD lives under main/voctl-stat. The parent directory name is
 intentional: abuild uses it as the repository name, so the built package is

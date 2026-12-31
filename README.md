@@ -18,7 +18,7 @@ visible Linux environment, kernel, Alpine release, uptime and memory use.
 Repository layout
 -----------------
 
-    packages/
+    main/
       voctl-stat/
         APKBUILD
         voctl-stat.c
@@ -50,22 +50,24 @@ Create a signing key:
 
     abuild-keygen -a -i
 
-Build the example package:
+Build the example package. Set REPODEST explicitly so the package location
+is predictable:
 
-    cd packages/voctl-stat
+    export REPODEST="$HOME/packages"
+    cd main/voctl-stat
     abuild -r
 
-The default abuild destination is usually `~/packages/main/aarch64`.
-If your abuild configuration uses another REPODEST, set PACKAGE_DIR when
-publishing.
+Because the APKBUILD lives under the `main` directory, abuild places the
+package under `$REPODEST/main/aarch64`.
 
 Publish
 -------
 
-Prepare a writable document root and configure Nginx as described in
-[docs/hosting.md](docs/hosting.md). Then set the path to the private signing
-key created by abuild-keygen:
+Return to the repository root, prepare a writable document root and configure
+Nginx as described in [docs/hosting.md](docs/hosting.md). Then set the path
+to the private signing key created by abuild-keygen:
 
+    cd ../..
     export PACKAGER_PRIVKEY="$HOME/.abuild/your-key-name.rsa"
     ./scripts/publish.sh
 

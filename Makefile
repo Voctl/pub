@@ -6,7 +6,7 @@ LDFLAGS ?=
 WARNFLAGS = -std=c11 -Wall -Wextra -Wpedantic -Werror
 BUILD_DIR = .build
 PROGRAM = $(BUILD_DIR)/voctl-stat
-SOURCE = packages/voctl-stat/voctl-stat.c
+SOURCE = main/voctl-stat/voctl-stat.c
 
 .PHONY: all check clean
 

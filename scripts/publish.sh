@@ -5,7 +5,17 @@ ARCH=${ARCH:-aarch64}
 ALPINE_BRANCH=${ALPINE_BRANCH:-v3.25}
 REPO_NAME=${REPO_NAME:-main}
 REPO_ROOT=${REPO_ROOT:-/srv/apk}
-REPODEST=${REPODEST:-"$HOME/packages"}
+XDG_ABUILD_REPODEST=${XDG_DATA_HOME:-$HOME/.local/share}/abuild
+
+# Match abuild's default REPODEST selection, unless the caller overrides it.
+if [ -n "${REPODEST:-}" ]; then
+    :
+elif [ ! -d "$XDG_ABUILD_REPODEST" ] && [ -d "$HOME/packages" ]; then
+    REPODEST="$HOME/packages"
+else
+    REPODEST="$XDG_ABUILD_REPODEST"
+fi
+
 PACKAGE_DIR=${PACKAGE_DIR:-"$REPODEST/$REPO_NAME/$ARCH"}
 REPO_DIR=${REPO_DIR:-"$REPO_ROOT/alpine/$ALPINE_BRANCH/$REPO_NAME/$ARCH"}
 PUBLIC_KEY_DIR=${PUBLIC_KEY_DIR:-"$REPO_ROOT/keys"}

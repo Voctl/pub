@@ -18,17 +18,28 @@ Generate a signing key:
 
     abuild-keygen -a -i
 
-The private key is normally stored under ~/.abuild. Keep it private and
+The key pair is stored under ~/.abuild. Keep the private key private and
 back it up somewhere offline. Do not put it in this Git repository.
 
-Build the example package:
+The APKBUILD lives under main/voctl-stat. The parent directory name is
+intentional: abuild uses it as the repository name, so the built package is
+written under $REPODEST/main/aarch64.
 
-    cd packages/voctl-stat
+For a predictable location, set REPODEST before building:
+
+    export REPODEST="$HOME/packages"
+    cd main/voctl-stat
     abuild -r
 
 The package should appear under:
 
     ~/packages/main/aarch64/
+
+If you do not set REPODEST, current abuild defaults normally use the
+XDG data directory at ~/.local/share/abuild. Existing installations with
+an older ~/packages directory may continue to use that path. The publish
+script follows the same default selection; set REPODEST or PACKAGE_DIR
+explicitly when your configuration differs.
 
 When changing a package's local source files, refresh and review its source
 checksums:

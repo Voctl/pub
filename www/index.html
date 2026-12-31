@@ -4,45 +4,37 @@
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <meta name="color-scheme" content="light dark">
+    <meta name="description" content="Alpine Linux packages from voctl.">
     <link rel="stylesheet" href="/style.css">
-    <title>Packages | voctl / apk</title>
+    <title>voctl / apk</title>
 </head>
 <body>
 <header>
-    <p class="brand"><a href="/">voctl / apk</a></p>
-    <p class="tagline">a small package repository for Alpine Linux</p>
+    <a class="brand" href="/">voctl / apk</a>
+    <nav aria-label="Primary">
+        <a href="/packages/" aria-current="page">packages</a>
+        <a href="/logs/">logs</a>
+        <a href="/repository/">repository</a>
+        <a href="https://github.com/Voctl/pub">source</a>
+    </nav>
 </header>
-<nav aria-label="Primary">
-    <a href="/" aria-current="page">home</a>
-    <a href="/packages/">packages</a>
-    <a href="/logs/">logs</a>
-    <a href="/repository/">repository</a>
-    <a href="https://github.com/Voctl/pub">source</a>
-</nav>
 <main>
-<h1>Packages for Alpine.</h1>
-<p>A small collection of software built, signed and served from an ARM64 host.</p>
-<p class="muted">Repository: <code>v3.25 / main / aarch64</code></p>
+<h1>Alpine Linux packages</h1>
+<p class="muted">v3.25 · aarch64 · main</p>
 
-<h2>Available packages</h2>
+<h2>packages</h2>
 <table>
     <thead><tr><th>name</th><th>version</th><th>architecture</th></tr></thead>
     <tbody><tr><td><a href="/packages/voctl-stat/">voctl-stat</a></td><td>0.1.0-r0</td><td>aarch64</td></tr></tbody>
 </table>
-<p><a href="/packages/">Browse all packages</a></p>
 
-<h2>Install</h2>
+<h2>install</h2>
 <pre>doas apk add voctl-stat</pre>
-<p>Use the <a href="/repository/">repository instructions</a> to add the signing key and repository URL to another Alpine system.</p>
+<p><a href="/repository/">repository setup</a></p>
 
-<h2>Host</h2>
-<p>This repository is served from a Samsung Galaxy A03 running Alpine Linux in PRoot. Packages are built for aarch64 and indexed with Alpine's native tooling.</p>
-
+<p class="muted">Hosted on a Samsung Galaxy A03. Built with Alpine's native package tools.</p>
 </main>
 <hr>
-<footer>
-    served by nginx · Alpine Linux 3.25 · aarch64<br>
-    no javascript · no trackers · no external assets
-</footer>
+<footer>Alpine Linux 3.25 · aarch64</footer>
 </body>
 </html>

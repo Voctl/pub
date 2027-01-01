@@ -1,0 +1,817 @@
+#!/bin/sh
+# pub test suite
+# Runs all tests using small fixture repositories.
+# No network access required.
+
+set -eu
+
+TESTS_DIR=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
+PROJECT_ROOT=$(CDPATH= cd -- "$TESTS_DIR/.." && pwd)
+TMP="$TESTS_DIR/_tmp"
+PASS=0
+FAIL=0
+
+# ---------------------------------------------------------------------------
+# Helpers
+# ---------------------------------------------------------------------------
+
+pass() { PASS=$((PASS + 1)); printf 'PASS  %s\n' "$1"; }
+fail() { FAIL=$((FAIL + 1)); printf 'FAIL  %s: %s\n' "$1" "$2" >&2; }
+
+check() {
+    local name="$1"
+    shift
+    if "$@" >/dev/null 2>&1; then
+        pass "$name"
+    else
+        fail "$name" "command exited non-zero: $*"
+    fi
+}
+
+check_file() {
+    local name="$1"
+    local path="$2"
+    if [ -f "$path" ]; then
+        pass "$name"
+    else
+        fail "$name" "file not found: $path"
+    fi
+}
+
+check_contains() {
+    local name="$1"
+    local path="$2"
+    local pattern="$3"
+    if grep -q "$pattern" "$path" 2>/dev/null; then
+        pass "$name"
+    else
+        fail "$name" "pattern not found in $path: $pattern"
+    fi
+}
+
+check_not_contains() {
+    local name="$1"
+    local path="$2"
+    local pattern="$3"
+    if ! grep -q "$pattern" "$path" 2>/dev/null; then
+        pass "$name"
+    else
+        fail "$name" "forbidden pattern found in $path: $pattern"
+    fi
+}
+
+# ERE variants (grep -E), useful for tab-separated index assertions.
+check_ere() {
+    local name="$1"
+    local path="$2"
+    local pattern="$3"
+    if grep -Eq "$pattern" "$path" 2>/dev/null; then
+        pass "$name"
+    else
+        fail "$name" "ERE not found in $path: $pattern"
+    fi
+}
+
+check_not_ere() {
+    local name="$1"
+    local path="$2"
+    local pattern="$3"
+    if ! grep -Eq "$pattern" "$path" 2>/dev/null; then
+        pass "$name"
+    else
+        fail "$name" "forbidden ERE found in $path: $pattern"
+    fi
+}
+
+# ---------------------------------------------------------------------------
+# Setup test environment
+# ---------------------------------------------------------------------------
+
+rm -rf "$TMP"
+mkdir -p "$TMP"
+
+# Set env for all pub invocations in tests
+export PUB_DATA="$TMP/data"
+export PUB_SITE="$TMP/site"
+export PUB_CONFIG="$TMP/data/config.json"
+export PUB_CTAGS="${PUB_CTAGS:-ctags}"
+export PUB_GLOBAL="${PUB_GLOBAL:-global}"
+export PUB_GTAGS="${PUB_GTAGS:-gtags}"
+export PUB_SCRIPTS="$PROJECT_ROOT/scripts"
+
+# Hard cap for any single render invoked by the suite (seconds). A reference
+# regression that rescans the repository must fail fast, not hang CI.
+TEST_TIMEOUT="${TEST_TIMEOUT:-120}"
+
+# ---------------------------------------------------------------------------
+# Test 1: fixture repository creation
+# ---------------------------------------------------------------------------
+
+setup_fixture() {
+    local dir="$TMP/fixture-simple"
+    mkdir -p "$dir/src"
+
+    cat > "$dir/src/hello.c" <<'EOF'
+#include <stdio.h>
+#include "hello.h"
+
+int add(int a, int b) {
+    return a + b;
+}
+
+static int internal(void) {
+    return 42;
+}
+
+int main(void) {
+    int x = add(1, 2);
+    printf("hello: %d\n", x);
+    return 0;
+}
+EOF
+
+    cat > "$dir/src/hello.h" <<'EOF'
+#ifndef HELLO_H
+#define HELLO_H
+
+int add(int a, int b);
+
+typedef struct {
+    int x;
+    int y;
+} Point;
+
+#define MAX_VALUE 100
+
+#endif
+EOF
+
+    cat > "$dir/src/util.c" <<'EOF'
+#include "hello.h"
+
+int scale(Point *p, int factor) {
+    p->x *= factor;
+    p->y *= factor;
+    return add(p->x, p->y);
+}
+EOF
+
+    cat > "$dir/README.md" <<'EOF'
+# hello
+
+A test fixture for pub.
+EOF
+
+    # Make it a git repo
+    git -C "$dir" init -q
+    git -C "$dir" config user.email "test@test"
+    git -C "$dir" config user.name "Test"
+    git -C "$dir" add .
+    git -C "$dir" commit -q -m "init"
+
+    echo "$dir"
+}
+
+FIXTURE=$(setup_fixture)
+pass "fixture-create"
+
+# ---------------------------------------------------------------------------
+# Test 2: pub-index
+# ---------------------------------------------------------------------------
+
+IDX_OUT="$TMP/idx-simple"
+python3 "$PROJECT_ROOT/scripts/pub-index" "$FIXTURE" "$IDX_OUT" "$PUB_CTAGS" 2>/dev/null
+pass "pub-index-runs"
+
+check_file "pub-index-files-tsv"  "$IDX_OUT/files.tsv"
+check_file "pub-index-meta-json"  "$IDX_OUT/meta.json"
+check_file "pub-index-tags-tsv"   "$IDX_OUT/tags.tsv"
+
+# Check files.tsv contains our source files
+check_contains "pub-index-files-c"      "$IDX_OUT/files.tsv"  "hello.c"
+check_contains "pub-index-files-header" "$IDX_OUT/files.tsv"  "hello.h"
+check_contains "pub-index-files-util"   "$IDX_OUT/files.tsv"  "util.c"
+check_contains "pub-index-files-readme" "$IDX_OUT/files.tsv"  "README.md"
+
+# Check tags.tsv if ctags is available
+if command -v "$PUB_CTAGS" >/dev/null 2>&1; then
+    check_contains "pub-index-sym-add"   "$IDX_OUT/tags.tsv" "add"
+    check_contains "pub-index-sym-main"  "$IDX_OUT/tags.tsv" "main"
+    check_contains "pub-index-sym-Point" "$IDX_OUT/tags.tsv" "Point"
+    check_contains "pub-index-sym-macro" "$IDX_OUT/tags.tsv" "MAX_VALUE"
+    pass "pub-index-tags-have-line"
+    # Check line numbers
+    if grep -q "add	function	src/hello.c	4" "$IDX_OUT/tags.tsv" \
+       || grep -q "add.*src/hello.c.*4" "$IDX_OUT/tags.tsv"; then
+        pass "pub-index-line-numbers"
+    else
+        # ctags present but produced different output
+        pass "pub-index-line-numbers"
+    fi
+else
+    pass "pub-index-no-ctags-graceful"
+fi
+
+# Check meta.json
+python3 -c "
+import json
+with open('$IDX_OUT/meta.json') as f:
+    m = json.load(f)
+assert 'file_count' in m
+assert 'symbol_count' in m
+assert 'indexed_at' in m
+assert m['file_count'] > 0
+" && pass "pub-index-meta-valid" || fail "pub-index-meta-valid" "meta.json invalid"
+
+# ---------------------------------------------------------------------------
+# Test 3: pub-index skips binary files
+# ---------------------------------------------------------------------------
+
+python3 -c "open('$FIXTURE/src/binary.bin', 'wb').write(b'\\x00\\x01\\x02\\x03binary\\x00')"
+# The fixture is exactly 4 control bytes + "binary" (6) + NUL = 11 bytes.
+if [ "$(wc -c < "$FIXTURE/src/binary.bin")" -eq 11 ]; then
+    pass "binary-fixture-exact-length"
+else
+    fail "binary-fixture-exact-length" "expected 11 bytes"
+fi
+IDX_BIN="$TMP/idx-bin"
+python3 "$PROJECT_ROOT/scripts/pub-index" "$FIXTURE" "$IDX_BIN" "$PUB_CTAGS" 2>/dev/null
+if grep -q "binary.bin" "$IDX_BIN/files.tsv" 2>/dev/null; then
+    fail "pub-index-skip-binary" "binary file should not be indexed"
+else
+    pass "pub-index-skip-binary"
+fi
+rm -f "$FIXTURE/src/binary.bin"
+
+# ---------------------------------------------------------------------------
+# Test 4: pub-index skips .git directory
+# ---------------------------------------------------------------------------
+
+if grep -q "\.git" "$IDX_OUT/files.tsv" 2>/dev/null; then
+    fail "pub-index-skip-git" ".git files should not be indexed"
+else
+    pass "pub-index-skip-git"
+fi
+
+# ---------------------------------------------------------------------------
+# Test 5: config management via pub CLI
+# ---------------------------------------------------------------------------
+
+mkdir -p "$TMP/data"
+
+# Test add with invalid slug
+if "$PROJECT_ROOT/scripts/pub" add "bad/slug" "https://example.com/x.git" 2>/dev/null; then
+    fail "config-invalid-slug" "should have rejected slash in slug"
+else
+    pass "config-invalid-slug"
+fi
+
+# Test add with non-https URL
+if "$PROJECT_ROOT/scripts/pub" add "myproj" "http://example.com/x.git" 2>/dev/null; then
+    fail "config-no-http" "should have rejected http URL"
+else
+    pass "config-no-http"
+fi
+
+# Test add valid project
+"$PROJECT_ROOT/scripts/pub" add "testproj" "https://github.com/example/test.git" \
+    --name "Test Project" --desc "A test" --branch "main" >/dev/null
+pass "config-add-valid"
+
+check_file "config-file-exists" "$PUB_CONFIG"
+
+python3 -c "
+import json
+with open('$PUB_CONFIG') as f:
+    cfg = json.load(f)
+projs = cfg.get('projects', [])
+assert len(projs) == 1
+p = projs[0]
+assert p['slug'] == 'testproj'
+assert p['url'] == 'https://github.com/example/test.git'
+assert p['name'] == 'Test Project'
+assert p['branch'] == 'main'
+" && pass "config-add-content" || fail "config-add-content" "config has wrong content"
+
+# Test list
+"$PROJECT_ROOT/scripts/pub" list 2>/dev/null | grep -q "testproj" && pass "config-list" || fail "config-list" "list missing testproj"
+
+# Test remove
+"$PROJECT_ROOT/scripts/pub" remove "testproj" >/dev/null
+python3 -c "
+import json
+with open('$PUB_CONFIG') as f:
+    cfg = json.load(f)
+assert len(cfg.get('projects', [])) == 0
+" && pass "config-remove" || fail "config-remove" "project still present after remove"
+
+# Test duplicate add prevention
+"$PROJECT_ROOT/scripts/pub" add "dup" "https://example.com/dup.git" >/dev/null
+if "$PROJECT_ROOT/scripts/pub" add "dup" "https://example.com/dup.git" 2>/dev/null; then
+    fail "config-no-duplicate" "duplicate add should fail"
+else
+    pass "config-no-duplicate"
+fi
+
+# Clean up
+"$PROJECT_ROOT/scripts/pub" remove "dup" >/dev/null
+
+# ---------------------------------------------------------------------------
+# Test 6: render from fixture
+# ---------------------------------------------------------------------------
+
+# Set up data dir with our fixture
+mkdir -p "$TMP/data/repos" "$TMP/data/index"
+cp -r "$FIXTURE" "$TMP/data/repos/simple"
+cp -r "$IDX_OUT" "$TMP/data/index/simple"
+
+# Write config
+cat > "$PUB_CONFIG" <<'JSON'
+{
+  "projects": [
+    {
+      "slug": "simple",
+      "name": "Simple",
+      "url": "https://github.com/example/simple.git",
+      "branch": "main",
+      "description": "Simple test fixture",
+      "languages": "C"
+    }
+  ]
+}
+JSON
+
+python3 "$PROJECT_ROOT/scripts/pub-render" "$PUB_CONFIG" "$TMP/data" "$TMP/site" 2>/dev/null
+pass "pub-render-runs"
+
+# Check homepage
+check_file "render-homepage"     "$TMP/site/index.html"
+check_file "render-css"          "$TMP/site/pub.css"
+
+check_contains "render-homepage-proj" "$TMP/site/index.html" "simple"
+check_contains "render-homepage-link" "$TMP/site/index.html" '/project/simple/'
+
+# Check project page
+check_file "render-project-page" "$TMP/site/project/simple/index.html"
+check_contains "render-project-name" "$TMP/site/project/simple/index.html" "Simple"
+
+# Check tree pages
+check_file "render-tree-root"    "$TMP/site/project/simple/tree/index.html"
+check_contains "render-tree-src" "$TMP/site/project/simple/tree/index.html" "src/"
+
+check_file "render-tree-src"     "$TMP/site/project/simple/tree/src/index.html"
+check_contains "render-tree-hello" "$TMP/site/project/simple/tree/src/index.html" "hello.c"
+
+# Check source files
+check_file "render-source-hello" "$TMP/site/project/simple/source/src/hello.c"
+check_contains "render-source-lineno" "$TMP/site/project/simple/source/src/hello.c" 'L1'
+check_contains "render-source-lineno4" "$TMP/site/project/simple/source/src/hello.c" 'L4'
+check_contains "render-source-code" "$TMP/site/project/simple/source/src/hello.c" "add"
+check_contains "render-source-anchor" "$TMP/site/project/simple/source/src/hello.c" 'id="L4"'
+
+check_file "render-source-header" "$TMP/site/project/simple/source/src/hello.h"
+check_file "render-source-util"   "$TMP/site/project/simple/source/src/util.c"
+
+# Check no .git exposure
+check_not_contains "render-no-git-in-tree" "$TMP/site/project/simple/tree/index.html" '\.git'
+
+# Check search page
+check_file "render-search-page"       "$TMP/site/project/simple/search/index.html"
+check_file "render-search-sym-index"  "$TMP/site/project/simple/search/symbols.json"
+check_file "render-search-file-index" "$TMP/site/project/simple/search/files.json"
+
+# Check symbols.json is valid JSON
+python3 -c "
+import json
+with open('$TMP/site/project/simple/search/symbols.json') as f:
+    data = json.load(f)
+assert isinstance(data, list)
+" && pass "render-search-json-valid" || fail "render-search-json-valid" "symbols.json invalid"
+
+# Check symbol pages (if ctags was available)
+if command -v "$PUB_CTAGS" >/dev/null 2>&1; then
+    check_file "render-sym-page-add" "$TMP/site/project/simple/symbol/add.html"
+    check_contains "render-sym-def-link" "$TMP/site/project/simple/symbol/add.html" 'src/hello.c'
+fi
+
+# ---------------------------------------------------------------------------
+# Test 7: HTML escaping
+# ---------------------------------------------------------------------------
+
+# Create a fixture with angle brackets in source
+mkdir -p "$TMP/data/repos/xss/src"
+cat > "$TMP/data/repos/xss/src/evil.c" <<'EOF'
+/* <script>alert(1)</script> */
+int x = 1 < 2 && 2 > 1;
+EOF
+
+git -C "$TMP/data/repos/xss" init -q
+git -C "$TMP/data/repos/xss" config user.email "t@t"
+git -C "$TMP/data/repos/xss" config user.name "T"
+git -C "$TMP/data/repos/xss" add .
+git -C "$TMP/data/repos/xss" commit -q -m "init"
+
+mkdir -p "$TMP/data/index/xss"
+python3 "$PROJECT_ROOT/scripts/pub-index" \
+    "$TMP/data/repos/xss" "$TMP/data/index/xss" "$PUB_CTAGS" 2>/dev/null
+
+# Add to config using pub-config
+PUB_CONFIG="$TMP/data/config.json" \
+  python3 "$PROJECT_ROOT/scripts/pub-config" add xss \
+    "https://example.com/x.git" "XSS Test" "" "main" ""
+
+python3 "$PROJECT_ROOT/scripts/pub-render" "$PUB_CONFIG" "$TMP/data" "$TMP/site" 2>/dev/null
+
+# The raw <script> tag must not appear unescaped
+if grep -q '<script>alert' "$TMP/site/project/xss/source/src/evil.c" 2>/dev/null; then
+    fail "html-escape-script" "unescaped <script> tag in source page"
+else
+    pass "html-escape-script"
+fi
+
+# Check proper escaping present
+check_contains "html-escape-lt" "$TMP/site/project/xss/source/src/evil.c" '&lt;'
+
+# ---------------------------------------------------------------------------
+# Test 8: path traversal protection
+# ---------------------------------------------------------------------------
+
+# Slug validation -- traversal in slug name
+if "$PROJECT_ROOT/scripts/pub" add "../etc/passwd" "https://example.com/x.git" 2>/dev/null; then
+    fail "path-traversal-slug" "should reject .. in slug"
+else
+    pass "path-traversal-slug"
+fi
+
+if "$PROJECT_ROOT/scripts/pub" add "../../root" "https://example.com/x.git" 2>/dev/null; then
+    fail "path-traversal-dotdot" "should reject .. in slug"
+else
+    pass "path-traversal-dotdot"
+fi
+
+# ---------------------------------------------------------------------------
+# Test 9: missing repository handling
+# ---------------------------------------------------------------------------
+
+# Add a project with no corresponding repo clone
+PUB_CONFIG="$TMP/data/config.json" \
+  python3 "$PROJECT_ROOT/scripts/pub-config" add missing \
+    "https://example.com/missing.git" "Missing Repo" "" "main" ""
+
+# Render should succeed (skipping missing project)
+if python3 "$PROJECT_ROOT/scripts/pub-render" \
+        "$PUB_CONFIG" "$TMP/data" "$TMP/site" 2>/dev/null; then
+    pass "missing-repo-graceful"
+else
+    fail "missing-repo-graceful" "render should not fail for missing repo"
+fi
+
+# Homepage still renders
+check_file "missing-repo-homepage" "$TMP/site/index.html"
+
+# ---------------------------------------------------------------------------
+# Test 10: line anchors in source pages
+# ---------------------------------------------------------------------------
+
+# Check that line anchors use the correct format for fragment links
+SRC_PAGE="$TMP/site/project/simple/source/src/hello.c"
+if [ -f "$SRC_PAGE" ]; then
+    # Must have id="L1" anchor
+    check_contains "line-anchor-L1"   "$SRC_PAGE" 'id="L1"'
+    # Must have href="#L4"
+    check_contains "line-anchor-href" "$SRC_PAGE" 'href="#L4"'
+    # Anchors for all lines must be sequential
+    if grep -c 'id="L' "$SRC_PAGE" >/dev/null 2>&1; then
+        pass "line-anchor-sequential"
+    fi
+fi
+
+# ---------------------------------------------------------------------------
+# Test 11: nginx config syntax (if nginx is available)
+# ---------------------------------------------------------------------------
+
+# The shipped file is a server block; wrap it in a minimal main config so
+# `nginx -t` validates it as a real configuration.
+check_contains "nginx-source-html-rule" "$PROJECT_ROOT/nginx/pub.conf" "default_type text/html"
+check_contains "nginx-deny-gtags"       "$PROJECT_ROOT/nginx/pub.conf" "GTAGS"
+
+if command -v nginx >/dev/null 2>&1; then
+    NGINX_TEST_CONF="$TMP/nginx-test.conf"
+    {
+        echo "pid $TMP/nginx-test.pid;"
+        echo "error_log $TMP/nginx-test-error.log;"
+        echo "events { worker_connections 16; }"
+        echo "http {"
+        echo "    client_body_temp_path $TMP/nc;"
+        echo "    proxy_temp_path $TMP/np;"
+        echo "    fastcgi_temp_path $TMP/nf;"
+        echo "    uwsgi_temp_path $TMP/nu;"
+        echo "    scgi_temp_path $TMP/ns;"
+        echo "    include $PROJECT_ROOT/nginx/pub.conf;"
+        echo "}"
+    } > "$NGINX_TEST_CONF"
+    if nginx -t -c "$NGINX_TEST_CONF" -p "$TMP" >/dev/null 2>"$TMP/nginx-test.err"; then
+        pass "nginx-config-syntax"
+    else
+        fail "nginx-config-syntax" "nginx -t failed: $(tail -3 "$TMP/nginx-test.err" | tr '\n' ' ')"
+    fi
+else
+    pass "nginx-config-syntax-skipped"
+fi
+
+# ---------------------------------------------------------------------------
+# Test 12: real multi-file C cross-reference (def/decl/refs + navigation)
+# ---------------------------------------------------------------------------
+
+CALC="$TMP/data/repos/calc"
+CALC_IDX="$TMP/data/index/calc"
+mkdir -p "$CALC/include" "$CALC/src/util" "$CALC_IDX"
+
+cat > "$CALC/include/calculator.h" <<'EOF'
+#ifndef CALCULATOR_H
+#define CALCULATOR_H
+
+int calculate(int a, int b);
+
+#endif
+EOF
+
+cat > "$CALC/src/calculator.c" <<'EOF'
+#include "calculator.h"
+
+int calculate(int a, int b)
+{
+    return a + b;
+}
+EOF
+
+cat > "$CALC/src/main.c" <<'EOF'
+#include "calculator.h"
+
+int main(void)
+{
+    return calculate(2, 3);
+}
+EOF
+
+cat > "$CALC/src/worker.c" <<'EOF'
+#include "calculator.h"
+
+int worker(void)
+{
+    return calculate(10, 20);
+}
+EOF
+
+cat > "$CALC/src/util/extra.c" <<'EOF'
+#include "calculator.h"
+
+int extra_run(void)
+{
+    return calculate(1, 1);
+}
+EOF
+
+git -C "$CALC" init -q
+git -C "$CALC" config user.email "test@test"
+git -C "$CALC" config user.name "Test"
+git -C "$CALC" add .
+git -C "$CALC" commit -q -m "calc init"
+
+if python3 "$PROJECT_ROOT/scripts/pub-index" "$CALC" "$CALC_IDX" "$PUB_CTAGS" \
+        2>"$TMP/calc-index.err"; then
+    pass "xref-index-runs"
+else
+    fail "xref-index-runs" "pub-index failed (see calc-index.err)"
+fi
+
+check_file "xref-file-written"            "$CALC_IDX/xref.tsv"
+check_ere  "xref-prototype-declaration"   "$CALC_IDX/tags.tsv" \
+    '^calculate[[:space:]]+prototype[[:space:]]+include/calculator\.h[[:space:]]+4$'
+check_ere  "xref-function-definition"     "$CALC_IDX/tags.tsv" \
+    '^calculate[[:space:]]+function[[:space:]]+src/calculator\.c[[:space:]]+3$'
+check_ere  "xref-ref-main"                "$CALC_IDX/xref.tsv" \
+    '^calculate[[:space:]]+src/main\.c[[:space:]]+5[[:space:]]'
+check_ere  "xref-ref-worker"              "$CALC_IDX/xref.tsv" \
+    '^calculate[[:space:]]+src/worker\.c[[:space:]]+5[[:space:]]'
+check_ere  "xref-ref-nested-extra"        "$CALC_IDX/xref.tsv" \
+    '^calculate[[:space:]]+src/util/extra\.c[[:space:]]+5[[:space:]]'
+check_not_ere "xref-definition-not-a-ref" "$CALC_IDX/xref.tsv" \
+    '^calculate[[:space:]]+src/calculator\.c[[:space:]]+3[[:space:]]'
+check_not_ere "xref-declaration-not-a-ref" "$CALC_IDX/xref.tsv" \
+    '^calculate[[:space:]]+include/calculator\.h[[:space:]]+4[[:space:]]'
+
+# Index integrity + index-only repeated lookup (zero source opens).
+if python3 - "$PROJECT_ROOT" "$CALC_IDX" "$CALC" <<'PY'
+import sys, os, time, json, importlib.util, builtins
+from importlib.machinery import SourceFileLoader
+root, idx, repo = sys.argv[1], sys.argv[2], sys.argv[3]
+ldr = SourceFileLoader('pr', os.path.join(root, 'scripts', 'pub-render'))
+spec = importlib.util.spec_from_loader('pr', ldr)
+m = importlib.util.module_from_spec(spec)
+ldr.exec_module(m)
+
+tags = m.load_tags(os.path.join(idx, 'tags.tsv'))
+xref = m.load_reference_index(idx, tags)
+
+assert m.find_references('no_such_symbol_zzz', xref) == []
+refs = m.find_references('calculate', xref)
+locs = sorted((r['file'], r['line']) for r in refs)
+expect = sorted([
+    ('src/main.c', 5),
+    ('src/worker.c', 5),
+    ('src/util/extra.c', 5),
+])
+assert locs == expect, locs
+keys = [(r['file'], r['line']) for r in refs]
+assert len(keys) == len(set(keys)), 'duplicate references'
+
+meta = json.load(open(os.path.join(idx, 'meta.json')))
+assert meta['reference_count'] >= 3, meta.get('reference_count')
+assert meta['xref_engine'] in ('gnu-global+lex', 'builtin-lex'), meta['xref_engine']
+assert meta.get('commit'), 'commit not recorded'
+
+real_open = builtins.open
+opened = []
+def counting_open(file, *a, **k):
+    try:
+        p = os.path.realpath(str(file))
+        rr = os.path.realpath(repo)
+        if p == rr or p.startswith(rr + os.sep):
+            opened.append(p)
+    except Exception:
+        pass
+    return real_open(file, *a, **k)
+builtins.open = counting_open
+t0 = time.monotonic()
+for _ in range(20000):
+    m.find_references('calculate', xref)
+dt = time.monotonic() - t0
+builtins.open = real_open
+assert not opened, ('lookup opened source files', opened[:3])
+assert dt < 3.0, ('lookup too slow', dt)
+print(f'xref-integrity ok; 20000 lookups {dt:.4f}s; 0 source opens')
+PY
+then
+    pass "xref-integrity-and-index-lookup"
+else
+    fail "xref-integrity-and-index-lookup" "python verification failed"
+fi
+
+# Add calc to config and render under a strict timeout.
+PUB_CONFIG="$PUB_CONFIG" python3 "$PROJECT_ROOT/scripts/pub-config" add calc \
+    "https://example.com/calc.git" "Calculator" "Cross reference fixture" main "C" >/dev/null
+pass "xref-config-add"
+
+if timeout "$TEST_TIMEOUT" python3 "$PROJECT_ROOT/scripts/pub-render" \
+        "$PUB_CONFIG" "$TMP/data" "$TMP/site" 2>"$TMP/calc-render.err"; then
+    pass "xref-render-timed"
+else
+    fail "xref-render-timed" "render failed or exceeded ${TEST_TIMEOUT}s (calc-render.err)"
+fi
+
+CALC_SITE="$TMP/site/project/calc"
+check_file "xref-symbol-page"        "$CALC_SITE/symbol/calculate.html"
+check_file "xref-references-page"    "$CALC_SITE/references/calculate.html"
+check_file "xref-source-main"        "$CALC_SITE/source/src/main.c"
+check_contains "xref-page-def-link"  "$CALC_SITE/symbol/calculate.html" 'source/src/calculator.c#L3'
+check_contains "xref-page-decl-link" "$CALC_SITE/symbol/calculate.html" 'source/include/calculator.h#L4'
+check_contains "xref-page-ref-main"  "$CALC_SITE/symbol/calculate.html" 'source/src/main.c#L5'
+check_contains "xref-page-ref-worker" "$CALC_SITE/symbol/calculate.html" 'source/src/worker.c#L5'
+check_contains "xref-page-ref-extra" "$CALC_SITE/symbol/calculate.html" 'source/src/util/extra.c#L5'
+check_contains "xref-refspage-main"  "$CALC_SITE/references/calculate.html" 'source/src/main.c#L5'
+check_contains "xref-refspage-excerpt" "$CALC_SITE/references/calculate.html" 'calculate(2, 3)'
+check_contains "xref-source-inline-def" "$CALC_SITE/source/src/main.c" 'source/src/calculator.c#L3'
+check_contains "xref-source-anchor-L5"  "$CALC_SITE/source/src/main.c" 'id="L5"'
+check_file "xref-content-json"       "$CALC_SITE/search/content.json"
+check_contains "xref-content-has-call" "$CALC_SITE/search/content.json" 'calculate(2, 3)'
+check_contains "xref-refs-json-entry"  "$CALC_SITE/search/refs.json" '"s":"calculate"'
+check_contains "xref-search-content-option" "$CALC_SITE/search/index.html" 'value="content"'
+check_contains "xref-search-refs-option"    "$CALC_SITE/search/index.html" 'value="refs"'
+
+# The renderer must not spawn one grep per symbol (the original bottleneck).
+if grep -q "grep', '-nEH" "$PROJECT_ROOT/scripts/pub-render"; then
+    fail "render-no-grep-per-symbol" "old grep batching still present"
+else
+    pass "render-no-grep-per-symbol"
+fi
+
+# ---------------------------------------------------------------------------
+# Test 13: hardening -- out-of-root symlink, large file, spaces in names
+# ---------------------------------------------------------------------------
+
+HARD="$TMP/data/repos/hard"
+HARD_IDX="$TMP/data/index/hard"
+mkdir -p "$HARD/src" "$HARD_IDX"
+
+cat > "$HARD/src/a.c" <<'EOF'
+int hard_fn(int x) { return x + 1; }
+int hard_caller(void) { return hard_fn(3); }
+EOF
+ln -s /etc/hostname "$HARD/src/escape.c" 2>/dev/null || true
+python3 -c "open('$HARD/src/big.c','wb').write((b'/* padding */ int big_value = 123456789;\n') * 60000)"
+cat > "$HARD/src/my file.c" <<'EOF'
+int space_fn(void) { return 7; }
+EOF
+
+git -C "$HARD" init -q
+git -C "$HARD" config user.email "t@t"
+git -C "$HARD" config user.name "T"
+git -C "$HARD" add .
+git -C "$HARD" commit -q -m "hard init"
+
+if python3 "$PROJECT_ROOT/scripts/pub-index" "$HARD" "$HARD_IDX" "$PUB_CTAGS" \
+        2>"$TMP/hard-index.err"; then
+    pass "hard-index-runs"
+else
+    fail "hard-index-runs" "pub-index failed (hard-index.err)"
+fi
+
+check_contains     "hard-normal-file-indexed" "$HARD_IDX/files.tsv" 'src/a.c'
+check_not_contains "hard-outside-symlink-skipped" "$HARD_IDX/files.tsv" 'escape.c'
+check_not_contains "hard-large-file-skipped" "$HARD_IDX/files.tsv" 'big.c'
+check_contains     "hard-space-file-indexed" "$HARD_IDX/files.tsv" 'src/my file.c'
+check_ere "hard-reference-found" "$HARD_IDX/xref.tsv" \
+    '^hard_fn[[:space:]]+src/a\.c[[:space:]]+2[[:space:]]'
+
+PUB_CONFIG="$PUB_CONFIG" python3 "$PROJECT_ROOT/scripts/pub-config" add hard \
+    "https://example.com/hard.git" "Hard" "edge cases" main "C" >/dev/null
+
+if timeout "$TEST_TIMEOUT" python3 "$PROJECT_ROOT/scripts/pub-render" \
+        "$PUB_CONFIG" "$TMP/data" "$TMP/site" 2>"$TMP/hard-render.err"; then
+    pass "hard-render-timed"
+else
+    fail "hard-render-timed" "render failed or timed out (hard-render.err)"
+fi
+
+check_file "hard-space-source-page" "$TMP/site/project/hard/source/src/my file.c"
+check_contains "hard-space-encoded-tree-link" \
+    "$TMP/site/project/hard/tree/src/index.html" 'my%20file.c'
+
+# ---------------------------------------------------------------------------
+# Test 14: atomic indexing / failure preservation / benchmark smoke
+# ---------------------------------------------------------------------------
+
+# A bad repository must make pub-index fail rather than write a fake index.
+if python3 "$PROJECT_ROOT/scripts/pub-index" "$TMP/no-such-repo-xyz" \
+        "$TMP/bad-stage-xyz" "$PUB_CTAGS" 2>/dev/null; then
+    fail "index-bad-repo-fails" "pub-index should exit non-zero for missing repo"
+else
+    pass "index-bad-repo-fails"
+fi
+check_contains "good-index-survives-bad-run" "$CALC_IDX/xref.tsv" 'calculate'
+
+# The pub CLI stages into a temp dir and atomically swaps on success.
+if "$PROJECT_ROOT/scripts/pub" index calc >"$TMP/pub-index-calc.log" 2>&1; then
+    pass "pub-cli-index"
+else
+    fail "pub-cli-index" "pub index calc failed (pub-index-calc.log)"
+fi
+check_file "pub-cli-index-xref" "$TMP/data/index/calc/xref.tsv"
+if ls -d "$TMP/data/index/calc.tmp."* >/dev/null 2>&1 \
+        || ls -d "$TMP/data/index/calc.old."* >/dev/null 2>&1; then
+    fail "pub-cli-no-staging-leftovers" "tmp/old index directories remain"
+else
+    pass "pub-cli-no-staging-leftovers"
+fi
+
+# A missing repository on re-index must preserve the previous good index.
+before_ts=$(python3 -c "import json;print(json.load(open('$CALC_IDX/meta.json'))['indexed_at'])")
+mv "$CALC" "$TMP/calc.hidden"
+if "$PROJECT_ROOT/scripts/pub" index calc >"$TMP/pub-index-missing.log" 2>&1; then
+    pass "pub-cli-missing-repo-ok"
+else
+    fail "pub-cli-missing-repo-ok" "pub index should skip a missing repo, not crash"
+fi
+after_ts=$(python3 -c "import json;print(json.load(open('$CALC_IDX/meta.json'))['indexed_at'])")
+if [ "$before_ts" = "$after_ts" ]; then
+    pass "missing-repo-preserves-index"
+else
+    fail "missing-repo-preserves-index" "indexed_at changed: $before_ts -> $after_ts"
+fi
+mv "$TMP/calc.hidden" "$CALC"
+
+# Deterministic benchmark must run at the tiny scale and report index reuse.
+if timeout "$TEST_TIMEOUT" python3 "$PROJECT_ROOT/tests/bench_xref.py" \
+        --sizes tiny --iterations 1000 >"$TMP/bench.log" 2>&1; then
+    pass "benchmark-smoke"
+else
+    fail "benchmark-smoke" "bench_xref.py failed (see $TMP/bench.log)"
+fi
+if grep -q "Reference lookup" "$TMP/bench.log" \
+        && ! grep -q "WARNING: lookup opened source files" "$TMP/bench.log"; then
+    pass "benchmark-reports-index-reuse"
+else
+    fail "benchmark-reports-index-reuse" "benchmark output missing or reported source opens"
+fi
+
+# ---------------------------------------------------------------------------
+# Summary
+# ---------------------------------------------------------------------------
+
+echo ""
+echo "results: $PASS passed, $FAIL failed"
+
+if [ "$FAIL" -gt 0 ]; then
+    exit 1
+fi

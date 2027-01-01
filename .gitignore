@@ -1,5 +1,21 @@
-*.apk
-APKINDEX.tar.gz
-.SIGN.*
-*.rsa
-.build/
+# pub -- source cross-reference browser
+
+# Test temporary files
+tests/_tmp/
+
+# Generated site (not tracked; built by pub render)
+# /srv/pub/ is outside the repo
+
+# Index data (not tracked; built by pub index)
+# /srv/pub-data/ is outside the repo
+
+# Python bytecode
+__pycache__/
+*.pyc
+*.pyo
+
+# Editor temporaries
+*~
+*.swp
+*.swo
+.DS_Store

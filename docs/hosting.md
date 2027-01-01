@@ -24,7 +24,8 @@ Then install according to your system:
 The config provides:
 
 - port 8080, configurable `root`, `index index.html`, `charset utf-8`;
-- explicit `text/html` default plus CSS, JavaScript, and JSON content types;
+- explicit `text/html` default plus CSS, JavaScript, JSON, and plain-text
+  nroff source content types;
 - `X-Content-Type-Options: nosniff`, `X-Frame-Options`, `Referrer-Policy`,
   and a same-origin Content Security Policy with `always`;
 - hidden-file denial, dot-segment traversal rejection, defense-in-depth

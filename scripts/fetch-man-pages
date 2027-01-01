@@ -1,9 +1,11 @@
 #!/usr/bin/env python3
-"""Download licensed manual pages, import them into pub, and build the site.
+"""Download audited manual pages, import them into pub, and build the site.
 
 Sources:
-  * Linux man-pages 6.21.1 (kernel.org; freely redistributable licenses)
-  * POSIX.1-2017 manual pages (kernel.org; reprint notice included)
+  * Linux man-pages 6.21.1 (kernel.org; per-page SPDX/legacy licenses are
+    checked at import; only pages with verified licenses are published)
+  * POSIX.1-2017 manual pages (optional, disabled by default; the scope of
+    permission to redistribute reformatted pages has not been established)
 
 The downloads are cached under PUB_DATA/sources, outside the public site.
 Nothing is downloaded from third-party mirrors and no manual pages are
@@ -34,6 +36,12 @@ SOURCES = {
         'required': 'man/man2/read.2',
         'priority': '20',
         'license_dir': 'LICENSES',
+        'redistribution': 'verified',
+        'redistribution_summary': (
+            'Linux man-pages 6.21.1 was audited page by page. SPDX '
+            'identifiers and legacy permission blocks are matched against '
+            'an explicit verified license table; pages lacking a verified '
+            'redistribution license are excluded from the public site.'),
     },
     'posix': {
         'slug': 'posix-man-pages',
@@ -44,12 +52,22 @@ SOURCES = {
         'file': 'man-pages-posix-2017-a.tar.xz',
         'sha256': 'ce67bb25b5048b20dad772e405a83f4bc70faf051afa289361c81f9660318bc3',
         'prefix': 'man-pages-posix-2017/',
-        'want': ('man3p/', 'POSIX-COPYRIGHT', 'README'),
+        'want': ('man3p/', 'POSIX-COPYRIGHT', 'README',
+                 'man-pages-posix-2017-a.Announce'),
         'source_dir': '.',
         'required': 'man3p/fnmatch.3p',
         'priority': '20',
         'notice': 'POSIX-COPYRIGHT',
         'license_files': ('POSIX-COPYRIGHT',),
+        'redistribution': 'unverified',
+        'redistribution_summary': (
+            'The POSIX.1-2017 tarball includes POSIX-COPYRIGHT, which says '
+            'IEEE and The Open Group gave permission to reprint portions '
+            'and requires its notice on any product containing the '
+            'material. The exact scope of permission to redistribute '
+            'reformatted HTML and original nroff pages publicly has not '
+            'been established, so POSIX pages are excluded from public '
+            'output.'),
     },
 }
 
@@ -159,16 +177,31 @@ def run_pub(pub, env, args):
 
 def main(argv=None):
     parser = argparse.ArgumentParser(
-        description='fetch Linux and POSIX manual pages and build the pub site')
+        description='fetch audited manual pages and build the pub site')
     parser.add_argument('--data', default=default_data(),
                         help='PUB_DATA directory')
     parser.add_argument('--site', default=default_site(),
                         help='PUB_SITE directory')
     parser.add_argument('--only', choices=('linux', 'posix'),
                         help='fetch only one source')
+    parser.add_argument('--include-posix', action='store_true',
+                        help='also import unverified POSIX pages for local '
+                             'audit; they remain excluded from the public site')
     parser.add_argument('--no-build', action='store_true',
                         help='import sources without rebuilding the site')
+    parser.add_argument('--list-sources', action='store_true',
+                        help='print selected source keys and exit')
     args = parser.parse_args(argv)
+    if args.only:
+        names = [args.only]
+    elif args.include_posix:
+        names = ['linux', 'posix']
+    else:
+        names = ['linux']
+    if args.list_sources:
+        for name in names:
+            print(name)
+        return 0
 
     root = os.path.dirname(os.path.dirname(os.path.realpath(__file__)))
     pub = os.path.join(root, 'scripts', 'pub')
@@ -178,7 +211,6 @@ def main(argv=None):
     env['PUB_DATA'] = data
     env['PUB_SITE'] = site
     source_root = os.path.join(data, 'sources')
-    names = [args.only] if args.only else ['linux', 'posix']
 
     for name in names:
         spec = SOURCES[name]
@@ -195,6 +227,9 @@ def main(argv=None):
             '--title', spec['title'],
             '--description', spec['description'],
             '--priority', spec['priority'],
+            '--redistribution', spec['redistribution'],
+            '--redistribution-summary', spec['redistribution_summary'],
+            '--source-url', spec['url'],
         ]
         license_dir = spec.get('license_dir')
         if license_dir:

@@ -48,6 +48,216 @@ SAFE_NAME_RE = re.compile(r'^[A-Za-z0-9_][A-Za-z0-9_.+-]*$')
 SLUG_RE = re.compile(r'^[A-Za-z0-9][A-Za-z0-9_-]*$')
 MAN_DIR_RE = re.compile(r'^man(' + SECTION_PATTERN + r')$')
 
+# Audited redistribution status for license identifiers found in manual
+# sources.  A page is published only when its collection is explicitly marked
+# verified AND every license detected for the page is in this verified table.
+LICENSE_INFO = {
+    'MIT': {
+        'name': 'MIT License',
+        'verified': True,
+        'permission': 'Permission is granted to use, copy, modify, merge, '
+                      'publish, distribute, sublicense, and sell copies of '
+                      'the work.',
+        'conditions': 'Include the copyright notice and permission notice in '
+                      'copies or substantial portions; provided without '
+                      'warranty.',
+    },
+    'BSD-2-Clause': {
+        'name': 'BSD 2-Clause License',
+        'verified': True,
+        'permission': 'Redistribution and use in source and binary forms, '
+                      'with or without modification, are permitted.',
+        'conditions': 'Retain the copyright notice, conditions, and '
+                      'disclaimer in source and documentation; provided '
+                      'without warranty.',
+    },
+    'BSD-3-Clause': {
+        'name': 'BSD 3-Clause License',
+        'verified': True,
+        'permission': 'Redistribution and use in source and binary forms, '
+                      'with or without modification, are permitted.',
+        'conditions': 'Retain the copyright notice, conditions, and '
+                      'disclaimer; do not use the copyright holder or '
+                      'contributors to endorse derived products; provided '
+                      'without warranty.',
+    },
+    'BSD-4-Clause-UC': {
+        'name': 'BSD 4-Clause License (University of California)',
+        'verified': True,
+        'permission': 'Redistribution and use in source and binary forms, '
+                      'with or without modification, are permitted.',
+        'conditions': 'Retain the copyright notice, conditions, and '
+                      'disclaimer; retain the University of California '
+                      'advertising acknowledgement; do not use University '
+                      'names to endorse derived products; provided without '
+                      'warranty.',
+    },
+    '0BSD': {
+        'name': 'BSD Zero Clause License',
+        'verified': True,
+        'permission': 'Permission to use, copy, modify, and/or distribute '
+                      'the software for any purpose with or without fee is '
+                      'granted.',
+        'conditions': 'No attribution condition; the software is provided '
+                      'without warranty. Linux man-pages 6.21.1 marks one '
+                      'page with SPDX identifier 0BSD but omits a separate '
+                      'LICENSES/0BSD file; the standard SPDX 0BSD text is '
+                      'reproduced here.',
+    },
+    'GPL-1.0-or-later': {
+        'name': 'GNU General Public License version 1 or later',
+        'verified': True,
+        'permission': 'Copy, modify, and redistribute the work under the '
+                      'terms of the GPL, version 1 or any later version.',
+        'conditions': 'Preserve copyright and license notices, provide the '
+                      'corresponding source, and distribute derivative works '
+                      'under the GPL.',
+    },
+    'GPL-2.0-only': {
+        'name': 'GNU General Public License version 2 only',
+        'verified': True,
+        'permission': 'Copy, modify, and redistribute the work under GPL '
+                      'version 2.',
+        'conditions': 'Preserve copyright and license notices, provide the '
+                      'corresponding source, and distribute derivative works '
+                      'under GPL version 2.',
+    },
+    'GPL-2.0-or-later': {
+        'name': 'GNU General Public License version 2 or later',
+        'verified': True,
+        'permission': 'Copy, modify, and redistribute the work under the '
+                      'terms of GPL version 2 or any later version.',
+        'conditions': 'Preserve copyright and license notices, provide the '
+                      'corresponding source, and distribute derivative works '
+                      'under the GPL.',
+    },
+    'GPL-3.0-or-later': {
+        'name': 'GNU General Public License version 3 or later',
+        'verified': True,
+        'permission': 'Copy, modify, and redistribute the work under the '
+                      'terms of GPL version 3 or any later version.',
+        'conditions': 'Preserve copyright and license notices, provide the '
+                      'corresponding source, and distribute derivative works '
+                      'under the GPL.',
+    },
+    'LGPL-3.0-or-later': {
+        'name': 'GNU Lesser General Public License version 3 or later',
+        'verified': True,
+        'permission': 'Copy, modify, and redistribute the work under the '
+                      'terms of LGPL version 3 or any later version.',
+        'conditions': 'Preserve copyright and license notices, provide the '
+                      'corresponding source, and comply with LGPL linking and '
+                      'combined-work terms.',
+    },
+    'LGPL-3.0-linking-exception': {
+        'name': 'LGPL version 3 linking exception',
+        'verified': True,
+        'permission': 'Additional permission for certain combined works to '
+                      'link with the library without extra source or '
+                      'installation information.',
+        'conditions': 'The remaining LGPL version 3 terms still apply.',
+    },
+    'Linux-man-pages-copyleft': {
+        'name': 'Linux man-pages copyleft permission notice',
+        'verified': True,
+        'permission': 'Verbatim copies may be made and distributed; modified '
+                      'versions may be copied and distributed.',
+        'conditions': 'Preserve the copyright and permission notice; '
+                      'distribute modified/derived works under an identical '
+                      'permission notice; formatted versions not accompanied '
+                      'by source must acknowledge the copyright and '
+                      'authors.',
+    },
+    'Linux-man-pages-copyleft-2-para': {
+        'name': 'Linux man-pages two-paragraph copyleft notice',
+        'verified': True,
+        'permission': 'Verbatim copies may be made and distributed; modified '
+                      'versions may be copied and distributed.',
+        'conditions': 'Preserve the copyright and permission notice; '
+                      'distribute modified/derived works under an identical '
+                      'permission notice.',
+    },
+    'Linux-man-pages-copyleft-var': {
+        'name': 'Linux man-pages copyleft notice (variant)',
+        'verified': True,
+        'permission': 'Verbatim copies may be made and distributed; modified '
+                      'versions may be copied and distributed.',
+        'conditions': 'Preserve the copyright and permission notice; '
+                      'distribute modified/derived works under an identical '
+                      'permission notice; formatted versions not accompanied '
+                      'by source must acknowledge the copyright and authors.',
+    },
+    'Linux-man-pages-1-para': {
+        'name': 'Linux man-pages one-paragraph permission notice',
+        'verified': True,
+        'permission': 'Permission is granted to distribute possibly modified '
+                      'copies of the page.',
+        'conditions': 'Include the source header verbatim; add the modifying '
+                      'author and date to the header for nontrivial '
+                      'modifications. The source and complete header are '
+                      'preserved on this site.',
+    },
+    'Linux-man-pages-free': {
+        'name': 'Linux man-pages legacy freely redistributable notice',
+        'verified': True,
+        'permission': 'Explicit permission in the source header to freely '
+                      'modify and distribute the page.',
+        'conditions': 'Preserve the copyright notice and the source header '
+                      'statement.',
+    },
+    'Regex-license': {
+        'name': 'Henry Spencer regex permission notice',
+        'verified': True,
+        'permission': 'Permission is granted to use, alter, and redistribute '
+                      'the software for any purpose on any computer system.',
+        'conditions': 'Do not misrepresent the origin or altered status; keep '
+                      'credits in documentation; do not remove or alter the '
+                      'notice; author is not responsible for consequences.',
+    },
+    'Public-domain': {
+        'name': 'Public domain dedication',
+        'verified': True,
+        'permission': 'The source explicitly dedicates the work to the public '
+                      'domain.',
+        'conditions': 'No copyright conditions; preserve the source and '
+                      'notice for provenance.',
+    },
+    'BSD-ONELINE-CDROM': {
+        'name': 'Legacy BSD-on-CD-ROM one-line reference',
+        'verified': False,
+        'permission': 'Not verified: the header only says the page was taken '
+                      'from the 4.4BSD-Lite CDROM (BSD license) without '
+                      'stating the full terms or copyright holder.',
+        'conditions': 'Excluded from public output pending clarification.',
+    },
+}
+
+# Standard SPDX text for 0BSD.  Linux man-pages 6.21.1 uses the identifier
+# but does not ship LICENSES/0BSD.txt, so this is displayed with an explicit
+# note rather than pretending it came from the upstream tarball.
+EXTRA_LICENSE_TEXTS = {
+    '0BSD': """\
+BSD Zero Clause License
+
+Permission to use, copy, modify, and/or distribute this software for any
+purpose with or without fee is hereby granted.
+
+THE SOFTWARE IS PROVIDED "AS IS" AND THE AUTHOR DISCLAIMS ALL WARRANTIES WITH
+REGARD TO THIS SOFTWARE INCLUDING ALL IMPLIED WARRANTIES OF MERCHANTABILITY
+AND FITNESS. IN NO EVENT SHALL THE AUTHOR BE LIABLE FOR ANY SPECIAL, DIRECT,
+INDIRECT, OR CONSEQUENTIAL DAMAGES OR ANY DAMAGES WHATSOEVER RESULTING FROM
+LOSS OF USE, DATA OR PROFITS, WHETHER IN AN ACTION OF CONTRACT, NEGLIGENCE OR
+OTHER TORTIOUS ACTION, ARISING OUT OF OR IN CONNECTION WITH THE USE OR
+PERFORMANCE OF THIS SOFTWARE.
+""",
+}
+
+LEGACY_INLINE_LICENSES = {
+    'Public-domain',
+    'Linux-man-pages-free',
+    'Regex-license',
+}
+
 
 class PubError(Exception):
     pass
@@ -346,24 +556,160 @@ def normalize_section(section):
     return value if value in SECTION_ORDER else str(section).strip()
 
 
+COMMENT_LINE_RE = re.compile(r'^(?:\.\\"|\'\\")\s?(.*)$')
+LEGAL_KEYWORDS = (
+    'copyright', 'spdx', 'license', 'public domain', 'permission is granted',
+    'permission is hereby', 'permission to copy', 'redistribute',
+    'redistribution', 'may be freely', 'freely modified',
+)
+LEGACY_LICENSES = {
+    'PUBLIC_DOMAIN': 'Public-domain',
+    'FREELY_REDISTRIBUTABLE': 'Linux-man-pages-free',
+    'BSD_ONELINE_CDROM': 'BSD-ONELINE-CDROM',
+}
+
+
+def extract_legacy_license_blocks(header_region):
+    """Return (tag, license comment text) pairs from %%%LICENSE blocks."""
+    blocks = []
+    tag = None
+    contents = []
+    for line in header_region.splitlines():
+        m = COMMENT_LINE_RE.match(line.strip())
+        if not m:
+            continue
+        content = m.group(1).rstrip()
+        start = re.search(r'%%%LICENSE_START\(([^)]*)\)', content)
+        if start:
+            tag = start.group(1).strip()
+            contents = []
+            continue
+        if tag is None:
+            continue
+        if '%%%LICENSE_END' in content:
+            blocks.append((tag, '\n'.join(contents)))
+            tag = None
+            contents = []
+        else:
+            contents.append(content)
+    if tag is not None:
+        blocks.append((tag, '\n'.join(contents)))
+    return blocks
+
+
+def classify_legacy_permissive(block):
+    lower = block.lower()
+    if 'permission is hereby granted, free of charge' in lower:
+        return 'MIT'
+    if 'advertising materials' in lower:
+        return 'BSD-4-Clause-UC'
+    if ('redistributions of source code' in lower and
+            'redistributions in binary form' in lower):
+        return 'BSD-3-Clause'
+    return 'Unverified-PERMISSIVE_MISC'
+
+
 def extract_source_notice(text):
-    """Preserve copyright and license comments from manual sources."""
-    found = []
-    for line in text.splitlines()[:160]:
-        s = line.strip()
-        if not (s.startswith('.\\"') or s.startswith("'\\\"")):
+    """Preserve the complete leading copyright and license comment block."""
+    lines = text.splitlines()[:400]
+    comments = []
+    for index, line in enumerate(lines):
+        m = COMMENT_LINE_RE.match(line.strip())
+        if m:
+            content = m.group(1).rstrip()
+            if content in ('t', 'et', 'e'):
+                continue
+            comments.append((index, content))
+
+    selected = {}
+    in_block = False
+    block_ended = False
+    for pos, (line_index, content) in enumerate(comments):
+        lower = content.lower()
+        if '%%%LICENSE_START' in content:
+            in_block = True
+            block_ended = False
+            selected[pos] = content
             continue
-        comment = s[3:].strip()
-        if not comment or comment in ('t', 'et', 'e'):
+        if in_block:
+            selected[pos] = content
+            if '%%%LICENSE_END' in content:
+                in_block = False
+                block_ended = True
             continue
-        lower = comment.lower()
-        if ('copyright' in lower or 'spdx' in lower or
-                'license' in lower or 'public domain' in lower):
-            if comment not in found:
-                found.append(comment)
-        elif found and lower in ('or', 'and', 'see below', ''):
+        if any(keyword in lower for keyword in LEGAL_KEYWORDS):
+            selected[pos] = content
+            # Include an immediately following comment continuation, such as
+            # the date line after "This file is in the public domain".
+            nxt = pos + 1
+            if nxt < len(comments):
+                next_index, next_content = comments[nxt]
+                if (next_index == line_index + 1 and next_content.strip() and
+                        nxt not in selected and
+                        not any(keyword in next_content.lower()
+                                for keyword in ('spdx', 'copyright', 'license'))):
+                    selected[nxt] = next_content
             continue
-    return '\n'.join(found)
+        if block_ended and not content.strip():
+            continue
+    if not selected:
+        return ''
+    return '\n'.join(selected[pos] for pos in sorted(selected)
+                     if selected[pos].strip())
+
+
+def detect_license_ids(text, source_notice=''):
+    """Identify license identifiers from SPDX comments or legacy headers."""
+    ids = []
+    header_region = '\n'.join(text.splitlines()[:400])
+    spdx_ids = []
+    for m in re.finditer(r'SPDX-License-Identifier:\s*([^\s*]+)',
+                         header_region):
+        expression = re.sub(r'\s+', ' ', m.group(1).strip())
+        for token in re.split(r'\s+(?:AND|OR|WITH)\s+', expression):
+            token = token.strip()
+            if token and token not in spdx_ids:
+                spdx_ids.append(token)
+    if spdx_ids:
+        return spdx_ids
+
+    for tag, block in extract_legacy_license_blocks(header_region):
+        if tag == 'PERMISSIVE_MISC':
+            mapped = classify_legacy_permissive(block)
+        elif tag == 'MISC':
+            lower = block.lower()
+            if ('permission is granted to anyone to use this software' in lower
+                    and 'this notice may not be removed' in lower):
+                mapped = 'Regex-license'
+            else:
+                mapped = 'Unverified-MISC'
+        else:
+            mapped = LEGACY_LICENSES.get(tag, f'Unverified-{tag or "unknown"}')
+        if mapped not in ids:
+            ids.append(mapped)
+    if ids:
+        return ids
+
+    lower_notice = source_notice.lower()
+    if 'public domain' in lower_notice:
+        return ['Public-domain']
+    if 'permission is hereby granted, free of charge' in lower_notice:
+        return ['MIT']
+    if ('permission is granted to anyone to use this software' in lower_notice
+            and 'this notice may not be removed' in lower_notice):
+        return ['Regex-license']
+    return []
+
+
+def license_is_verified(license_ids):
+    return bool(license_ids) and all(
+        LICENSE_INFO.get(lid, {}).get('verified') is True
+        for lid in license_ids)
+
+
+def license_anchor(license_id):
+    slug = re.sub(r'[^A-Za-z0-9_.-]+', '-', str(license_id)).strip('-')
+    return 'license-' + (slug or 'unknown')
 
 
 def parse_section_xr(args):
@@ -663,7 +1009,7 @@ def resolve_so_chain(root, origin_path, text, depth=0, seen=None):
         raise PubError('redirect chain too deep')
     macro, args = first_directive(text)
     if macro != 'so':
-        return text, origin_path
+        return text, origin_path, text
     target = clean_arg_string(args).strip()
     if not target:
         raise PubError('empty .so redirect')
@@ -704,8 +1050,9 @@ def resolve_so_chain(root, origin_path, text, depth=0, seen=None):
         _, comp = split_compression(os.path.basename(real))
     data = read_bytes(real, comp)
     subtext, encoding = decode_manual_bytes(data)
-    final_text, final_path = resolve_so_chain(root, real, subtext, depth + 1, seen)
-    return final_text, final_path
+    final_text, final_path, final_raw = resolve_so_chain(
+        root, real, subtext, depth + 1, seen)
+    return final_text, final_path, final_raw
 
 
 def scan_collection(root, warnings):
@@ -783,17 +1130,19 @@ def inspect_file(root, path, relpath):
         _, read_comp = split_compression(os.path.basename(real))
     try:
         data = read_bytes(real, read_comp)
-        text, encoding = decode_manual_bytes(data)
+        raw_text, encoding = decode_manual_bytes(data)
     except PubError as exc:
         errors.append(f'invalid manual source skipped: {relpath}: {exc}')
         return None, errors
 
+    text = raw_text
+    resolved_raw = raw_text
     redirect_to = None
     try:
         macro, args = first_directive(text)
         if macro == 'so':
             redirect_to = clean_arg_string(args).strip()
-            text, final_path = resolve_so_chain(root, path, text)
+            text, final_path, resolved_raw = resolve_so_chain(root, path, text)
             # Re-decode in case the target had a different encoding.
             text, encoding = decode_manual_bytes(text.encode('utf-8'))
     except PubError as exc:
@@ -811,6 +1160,8 @@ def inspect_file(root, path, relpath):
     except PubError:
         raise
     source_notice = extract_source_notice(text)
+    license_ids = detect_license_ids(text, source_notice)
+    license_verified = license_is_verified(license_ids)
 
     try:
         st = os.stat(path)
@@ -842,10 +1193,14 @@ def inspect_file(root, path, relpath):
         'symlink': symlink,
         'redirect_to': redirect_to,
         'source_notice': source_notice,
+        'license_ids': license_ids,
+        'license_verified': license_verified,
         'encoding': encoding,
         'updated': updated,
         'sha256': hashlib.sha256(text.encode('utf-8')).hexdigest(),
         'text': text,
+        'raw_text': raw_text,
+        'resolved_raw_text': resolved_raw,
     }
     if lint_lines:
         limited = [line for line in lint_lines if 'WARNING:' in line or 'STYLE:' in line]
@@ -881,6 +1236,18 @@ def cmd_import(args):
     priority = args.priority
     licenses = read_text_options(getattr(args, 'license_file', []), 'license')
     notices = read_text_options(getattr(args, 'notice_file', []), 'notice')
+    redistribution_status = getattr(args, 'redistribution', 'unverified')
+    redistribution_summary = (getattr(args, 'redistribution_summary', '') or '').strip()
+    source_url = (getattr(args, 'source_url', '') or '').strip()
+    if redistribution_status not in ('verified', 'unverified'):
+        raise PubError(f'invalid redistribution status: {redistribution_status!r}')
+    if redistribution_status == 'verified' and not redistribution_summary:
+        raise PubError('verified redistribution requires --redistribution-summary')
+    redistribution = {
+        'status': redistribution_status,
+        'summary': redistribution_summary,
+        'source_url': source_url,
+    }
     ensure_layout()
 
     warnings = []
@@ -900,16 +1267,36 @@ def cmd_import(args):
     stage = tempfile.mkdtemp(prefix=f'import-{slug}-', dir=stage_parent)
     try:
         page_stage = os.path.join(stage, 'pages')
-        os.makedirs(page_stage)
+        original_stage = os.path.join(page_stage, 'original')
+        resolved_stage = os.path.join(page_stage, 'resolved')
+        os.makedirs(original_stage)
+        os.makedirs(resolved_stage)
         manifest_pages = []
         for rec in pages:
             text = rec.pop('text')
+            raw_text = rec.pop('raw_text')
+            resolved_raw = rec.pop('resolved_raw_text')
             stored_name = rec['stored']
             out_path = os.path.join(page_stage, stored_name)
             if not is_within(page_stage, out_path):
                 raise PubError('unsafe stored path')
             with open(out_path, 'w', encoding='utf-8') as fh:
                 fh.write(text)
+            original_path = os.path.join(original_stage, stored_name)
+            if not is_within(original_stage, original_path):
+                raise PubError('unsafe original source path')
+            with open(original_path, 'w', encoding='utf-8') as fh:
+                fh.write(raw_text)
+            rec['original_stored'] = f'original/{stored_name}'
+            if resolved_raw != raw_text:
+                resolved_path = os.path.join(resolved_stage, stored_name)
+                if not is_within(resolved_stage, resolved_path):
+                    raise PubError('unsafe resolved source path')
+                with open(resolved_path, 'w', encoding='utf-8') as fh:
+                    fh.write(resolved_raw)
+                rec['source_stored'] = f'resolved/{stored_name}'
+            else:
+                rec['source_stored'] = f'original/{stored_name}'
             manifest_pages.append(rec)
 
         now = datetime.datetime.now(datetime.timezone.utc).strftime(
@@ -920,6 +1307,7 @@ def cmd_import(args):
             'source': root,
             'description': args.description or '',
             'priority': priority,
+            'redistribution': redistribution,
             'imported_at': now,
             'pages': manifest_pages,
             'collisions': collisions,
@@ -966,6 +1354,7 @@ def cmd_import(args):
         'source': root,
         'description': args.description or '',
         'priority': priority,
+        'redistribution': redistribution,
         'imported_at': datetime.datetime.now(
             datetime.timezone.utc).strftime('%Y-%m-%d %H:%M UTC'),
     })
@@ -979,6 +1368,16 @@ def cmd_import(args):
               f"kept {col['kept']}, skipped {col['skipped']}",
               file=sys.stderr)
     print(f'pub: imported {len(manifest_pages)} page(s) into collection {slug}')
+    if redistribution_status != 'verified':
+        print(f'pub: collection {slug} is unverified; its pages will be '
+              'excluded from the public site')
+    else:
+        unverified_pages = [p for p in manifest_pages
+                            if not page_license_verified(p)]
+        if unverified_pages:
+            print(f'pub: warning: {len(unverified_pages)} page(s) in {slug} '
+                  'lack a verified source license and will be excluded from '
+                  'the public site', file=sys.stderr)
 
     # Report any cross-collection collisions now that the collection is saved.
     try:
@@ -1026,6 +1425,11 @@ def man_url(name, section):
     return f'/man/{seg}/'
 
 
+def source_url(slug, name, section):
+    seg = urllib.parse.quote(f'{name}.{section}', safe='')
+    return f'/source/{slug}/{seg}.txt'
+
+
 def section_url(section):
     return f'/section/{urllib.parse.quote(section, safe="")}/'
 
@@ -1050,6 +1454,36 @@ def load_manifest(slug):
     return data
 
 
+def collection_redistribution(col, manifest):
+    raw = manifest.get('redistribution')
+    if not isinstance(raw, dict):
+        raw = col.get('redistribution')
+    if not isinstance(raw, dict):
+        raw = {}
+    status = str(raw.get('status', 'unverified')).strip().lower()
+    if status not in ('verified', 'unverified'):
+        status = 'unverified'
+    summary = str(raw.get('summary', '') or '').strip()
+    source_url = str(raw.get('source_url', '') or '').strip()
+    return {
+        'status': status,
+        'summary': summary,
+        'source_url': source_url,
+        'verified': status == 'verified' and bool(summary),
+    }
+
+
+def page_license_verified(page):
+    ids = page.get('license_ids')
+    if not isinstance(ids, list) or not ids:
+        return False
+    if page.get('license_verified') is not True:
+        return False
+    return all(isinstance(lid, str) and
+               LICENSE_INFO.get(lid, {}).get('verified') is True
+               for lid in ids)
+
+
 def compute_catalog(report=True):
     cfg = load_config()
     collections = cfg.get('collections', [])
@@ -1064,10 +1498,10 @@ def compute_catalog(report=True):
             warnings.append(f'invalid collection entry skipped: {slug!r}')
             continue
         manifest = load_manifest(slug)
-        manifests.append((col, manifest))
+        manifests.append((col, manifest, collection_redistribution(col, manifest)))
 
     def col_sort_key(item):
-        col, _ = item
+        col, _, _ = item
         priority = col.get('priority', 100)
         try:
             priority = int(priority)
@@ -1079,22 +1513,27 @@ def compute_catalog(report=True):
 
     chosen = {}
     collisions = []
-    license_entries = []
-    for col, manifest in manifests:
+    collection_entries = []
+    excluded_collections = []
+    excluded_pages = []
+    collection_license_files = {}
+    for col, manifest, redist in manifests:
         slug = col['slug']
         col_name = col.get('name', slug)
         notices = [item for item in manifest.get('notices', [])
                    if isinstance(item, dict) and
                    isinstance(item.get('text'), str)]
+        license_files = []
         for item in manifest.get('licenses', []):
             if not isinstance(item, dict) or not isinstance(item.get('text'), str):
                 continue
-            license_entries.append({
+            license_files.append({
                 'collection': slug,
                 'collection_name': col_name,
                 'filename': item.get('filename', 'LICENSE'),
                 'text': item.get('text', ''),
             })
+        collection_license_files[slug] = license_files
         raw_pages = manifest.get('pages', [])
         if not isinstance(raw_pages, list):
             raise PubError(f'invalid pages list in manifest for {slug}')
@@ -1117,23 +1556,88 @@ def compute_catalog(report=True):
         pages.sort(
             key=lambda p: (p['name'].lower(), p['section'],
                            p.get('relpath', '')))
+        col_entry = {
+            'slug': slug,
+            'name': col_name,
+            'source': col.get('source', manifest.get('source', '')),
+            'priority': col.get('priority', manifest.get('priority', 100)),
+            'imported_at': col.get('imported_at', manifest.get('imported_at', '')),
+            'redistribution': redist,
+            'license_usage': {},
+            'imported_page_count': len(pages),
+            'page_count': 0,
+            'published': False,
+        }
+        if not redist['verified']:
+            reason = ('collection redistribution not verified'
+                      if redist['status'] != 'verified'
+                      else 'verified collection requires a redistribution summary')
+            col_entry['excluded_reason'] = reason
+            collection_entries.append(col_entry)
+            excluded_collections.append({
+                'slug': slug,
+                'name': col_name,
+                'pages': len(pages),
+                'reason': reason,
+                'redistribution': redist,
+            })
+            for warn in manifest.get('warnings', []):
+                warnings.append(f'{slug}: {warn}')
+            continue
         for page in pages:
             name = page['name']
             section = page['section']
             stored = page['stored']
             key = (name.lower(), section)
+            if not page_license_verified(page):
+                excluded_pages.append({
+                    'name': name,
+                    'section': section,
+                    'collection': slug,
+                    'collection_name': col_name,
+                    'relpath': page.get('relpath', ''),
+                    'license_ids': page.get('license_ids', []),
+                    'reason': 'source lacks a verified redistribution license',
+                })
+                continue
             entry = dict(page)
             entry['collection'] = slug
             entry['collection_name'] = col_name
             entry['collection_source'] = manifest.get('source', '')
             entry['collection_notices'] = notices
-            page_path = os.path.join(pages_dir(), slug, stored)
-            if not is_within(os.path.join(pages_dir(), slug), page_path):
+            entry['collection_redistribution'] = redist
+            page_root = os.path.join(pages_dir(), slug)
+            page_path = os.path.join(page_root, stored)
+            if not is_within(page_root, page_path):
                 raise PubError(f'unsafe page path for {name}({section})')
             if not os.path.isfile(page_path):
                 raise PubError(
                     f'missing imported source for {name}({section}): {page_path}')
+            original_rel = page.get('original_stored') or f'original/{stored}'
+            source_rel = page.get('source_stored') or original_rel
+            if not isinstance(original_rel, str) or not isinstance(source_rel, str):
+                raise PubError(
+                    f'invalid original source path for {name}({section})')
+            original_path = os.path.join(page_root, original_rel)
+            source_raw_path = os.path.join(page_root, source_rel)
+            if (not is_within(page_root, original_path) or
+                    not is_within(page_root, source_raw_path)):
+                raise PubError(
+                    f'unsafe original source path for {name}({section})')
+            if not os.path.isfile(original_path):
+                raise PubError(
+                    f'missing original source for {name}({section}): '
+                    f'{original_path}')
+            if not os.path.isfile(source_raw_path):
+                raise PubError(
+                    f'missing publishable source for {name}({section}): '
+                    f'{source_raw_path}')
             entry['source_path'] = page_path
+            entry['original_path'] = original_path
+            entry['source_raw_path'] = source_raw_path
+            entry['source_original_relpath'] = original_rel
+            entry['source_stored_relpath'] = source_rel
+            entry['source_url'] = source_url(slug, name, section)
             if key in chosen:
                 collisions.append({
                     'name': entry['name'],
@@ -1143,6 +1647,7 @@ def compute_catalog(report=True):
                 })
                 continue
             chosen[key] = entry
+        collection_entries.append(col_entry)
         for warn in manifest.get('warnings', []):
             warnings.append(f'{slug}: {warn}')
         for duplicate in manifest.get('collisions', []):
@@ -1157,6 +1662,35 @@ def compute_catalog(report=True):
                 'skipped': {'collection': slug,
                             'relpath': duplicate.get('skipped', '')},
             })
+
+    published_slugs = {page['collection'] for page in chosen.values()}
+    license_entries = []
+    published_collections = []
+    for entry in collection_entries:
+        slug = entry['slug']
+        if slug not in published_slugs:
+            if not entry.get('excluded_reason'):
+                entry['excluded_reason'] = 'no pages with verified licenses'
+            if entry['redistribution']['verified'] and entry['slug'] not in {
+                    c['slug'] for c in excluded_collections}:
+                excluded_collections.append({
+                    'slug': slug,
+                    'name': entry['name'],
+                    'pages': entry.get('imported_page_count', 0),
+                    'reason': entry['excluded_reason'],
+                    'redistribution': entry['redistribution'],
+                })
+            continue
+        entry['published'] = True
+        for page in chosen.values():
+            if page['collection'] != slug:
+                continue
+            entry['page_count'] += 1
+            for lid in page.get('license_ids', []):
+                usage = entry['license_usage']
+                usage[lid] = usage.get(lid, 0) + 1
+        published_collections.append(entry)
+        license_entries.extend(collection_license_files.get(slug, []))
 
     # Build alias lookup and canonical lookup.
     by_key = {}
@@ -1234,8 +1768,18 @@ def compute_catalog(report=True):
         for alias, sec in sorted(set(alias_collisions)):
             print(f'pub: warning: alias collision: {alias}({sec})',
                   file=sys.stderr)
+        for entry in excluded_collections:
+            print(f"pub: collection excluded from public output: "
+                  f"{entry['slug']}: {entry['reason']}", file=sys.stderr)
+        for page in excluded_pages:
+            print(f"pub: page excluded from public output: "
+                  f"{page['name']}({page['section']}) in {page['collection']}: "
+                  f"{page['reason']}", file=sys.stderr)
     return {
-        'collections': collections,
+        'collections': collection_entries,
+        'published_collections': published_collections,
+        'excluded_collections': excluded_collections,
+        'excluded_pages': excluded_pages,
         'pages': pages,
         'sections': sections,
         'by_key': by_key,
@@ -1265,10 +1809,14 @@ def public_page_record(page):
         'collection_name': page.get('collection_name', ''),
         'source_file': page.get('source_file', ''),
         'source_relpath': page.get('relpath', ''),
+        'source_url': page.get('source_url', ''),
+        'original_relpath': page.get('source_original_relpath', ''),
         'compressed': page.get('compressed'),
         'symlink': bool(page.get('symlink')),
         'redirect_to': page.get('redirect_to'),
         'source_notice': page.get('source_notice', ''),
+        'license_ids': page.get('license_ids', []),
+        'license_verified': bool(page.get('license_verified')),
         'headers': page.get('headers', []),
         'types': page.get('types', []),
         'constants': page.get('constants', []),
@@ -1630,6 +2178,17 @@ def gen_man_page(catalog, page, mandoc_fragment):
     meta_bits.append(f'<span>section: {e(page["section"])}</span>')
     meta_bits.append(f'<span>collection: {e(collection_name)}</span>')
     meta_bits.append(f'<span>source: {e(page.get("relpath", ""))}</span>')
+    if page.get('source_url'):
+        meta_bits.append(
+            f'<span>original source: <a href="{href_attr(page["source_url"])}">'
+            f'nroff file</a></span>')
+    if page.get('license_ids'):
+        license_links = []
+        for lid in page['license_ids']:
+            label = LICENSE_INFO.get(lid, {}).get('name', lid)
+            license_links.append(
+                f'<a href="/licenses/#{license_anchor(lid)}">{e(label)}</a>')
+        meta_bits.append('<span>license: ' + ', '.join(license_links) + '</span>')
     meta_bits.append(f'<span>file: {e(source_file)}</span>')
     if date:
         meta_bits.append(f'<span>date: {e(date)}</span>')
@@ -1705,19 +2264,119 @@ def gen_alias_page(catalog, alias, section, target):
 
 def gen_licenses_page(catalog):
     entries = catalog.get('licenses', [])
-    body = ['<h1>Licenses</h1>\n']
-    if not entries:
+    published = catalog.get('published_collections', [])
+    excluded_collections = catalog.get('excluded_collections', [])
+    excluded_pages = catalog.get('excluded_pages', [])
+    body = [
+        '<h1>Licenses</h1>\n',
+        '<div class="desc">Redistribution status, license terms, and full '
+        'license texts for published manual pages.</div>\n',
+    ]
+
+    if published:
+        body.append('<h2>Published collections</h2>\n')
+        for col in published:
+            redist = col.get('redistribution', {})
+            body.append(
+                f'<h3>{e(col.get("name", ""))} '
+                f'({e(col.get("slug", ""))})</h3>\n')
+            body.append(
+                '<div class="page-meta">'
+                f'<span>redistribution: {e(redist.get("status", "unverified"))}</span>'
+                f'<span>published pages: {e(col.get("page_count", 0))}</span>'
+                + (f'<span>imported pages: {e(col.get("imported_page_count", 0))}</span>'
+                   if col.get('imported_page_count') is not None else '')
+                + '</div>\n')
+            if redist.get('summary'):
+                body.append(f'<div>{e(redist["summary"])}</div>\n')
+            if redist.get('source_url'):
+                body.append(
+                    f'<div>Source archive: <code>{e(redist["source_url"])}</code></div>\n')
+            skipped = sum(
+                1 for page in excluded_pages
+                if page.get('collection') == col.get('slug'))
+            if skipped:
+                body.append(
+                    f'<div>{skipped} imported page(s) from this collection '
+                    'are excluded because their individual source license '
+                    'is not verified.</div>\n')
+
+    usage = {}
+    for col in published:
+        for lid, count in col.get('license_usage', {}).items():
+            usage.setdefault(lid, []).append((col, count))
+    if usage:
+        body.append('<h2>License terms</h2>\n')
+        for lid in sorted(usage):
+            info = LICENSE_INFO.get(lid, {})
+            body.append(
+                f'<h3 id="{e(license_anchor(lid))}">{e(lid)}</h3>\n')
+            name = info.get('name')
+            if name:
+                body.append(f'<div class="desc">{e(name)}</div>\n')
+            status = 'verified for redistribution' if info.get('verified') else 'not verified'
+            body.append(f'<div>Status: {e(status)}</div>\n')
+            if info.get('permission'):
+                body.append(f'<div>Permission: {e(info["permission"])}</div>\n')
+            if info.get('conditions'):
+                body.append(f'<div>Conditions: {e(info["conditions"])}</div>\n')
+            used_by = ', '.join(
+                f'{col.get("name", "")} ({count} page(s))'
+                for col, count in usage[lid])
+            body.append(f'<div>Used by: {e(used_by)}</div>\n')
+            if lid in EXTRA_LICENSE_TEXTS:
+                body.append(
+                    '<div>License text (standard SPDX text; the upstream '
+                    'tarball omits a separate license file for this '
+                    'identifier):</div>\n')
+                body.append('<pre class="notice">' +
+                            e(EXTRA_LICENSE_TEXTS[lid]) + '</pre>\n')
+            elif lid in LEGACY_INLINE_LICENSES:
+                body.append(
+                    '<div>Full notice: preserved verbatim in each page\'s '
+                    'source header and original nroff source file; no '
+                    'separate license file is distributed upstream.</div>\n')
+
+    if entries:
+        body.append('<h2>Full license texts</h2>\n')
+        current = None
+        for item in entries:
+            key = (item.get('collection', ''), item.get('collection_name', ''))
+            if key != current:
+                current = key
+                body.append(f'<h2>{e(item.get("collection_name", ""))}</h2>\n')
+            filename = item.get('filename', 'License')
+            anchor = license_anchor(
+                f'{item.get("collection", "")}-{key[0]}-{filename}')
+            body.append(
+                f'<h3 id="{e(anchor)}">{e(filename)}</h3>\n')
+            body.append('<pre class="notice">' +
+                        e(item.get('text', '')) + '</pre>\n')
+
+    if excluded_collections:
+        body.append('<h2>Excluded collections</h2>\n')
+        body.append(
+            '<div class="desc">These imported collections are retained '
+            'locally in PUB_DATA but are not published because the '
+            'collection redistribution permission has not been verified. '
+            'No pages from them appear on this site.</div>\n')
+        body.append('<ul>\n')
+        for col in excluded_collections:
+            redist = col.get('redistribution', {})
+            reason = col.get('reason') or 'redistribution not verified'
+            summary = (redist.get('summary') or
+                       'No verified redistribution permission.')
+            text = (f'<strong>{e(col.get("name", ""))}</strong> '
+                    f'({e(col.get("slug", ""))}) - '
+                    f'{e(col.get("pages", 0))} imported page(s) excluded. '
+                    f'Reason: {e(reason)}. {e(summary)}')
+            if redist.get('source_url'):
+                text += f' Source archive: <code>{e(redist["source_url"])}</code>.'
+            body.append(f'<li>{text}</li>\n')
+        body.append('</ul>\n')
+
+    if not entries and not usage and not excluded_collections:
         body.append('<div>No license texts recorded.</div>\n')
-        return base_page('Licenses - pub', ''.join(body),
-                         nav_breadcrumb([('pub', '/'), ('licenses', None)]))
-    current = None
-    for item in entries:
-        key = (item.get('collection', ''), item.get('collection_name', ''))
-        if key != current:
-            current = key
-            body.append(f'<h2>{e(item.get("collection_name", ""))}</h2>\n')
-        body.append(f'<h3>{e(item.get("filename", "License"))}</h3>\n')
-        body.append('<pre class="notice">' + e(item.get('text', '')) + '</pre>\n')
     crumb = nav_breadcrumb([('pub', '/'), ('licenses', None)])
     return base_page('Licenses - pub', ''.join(body), crumb)
 
@@ -1775,9 +2434,17 @@ def internal_metadata(catalog):
                 'source': c.get('source', ''),
                 'priority': c.get('priority', 100),
                 'imported_at': c.get('imported_at', ''),
+                'redistribution': c.get('redistribution', {}),
+                'published': bool(c.get('published')),
+                'page_count': c.get('page_count', 0),
+                'imported_page_count': c.get('imported_page_count', 0),
+                'excluded_reason': c.get('excluded_reason', ''),
+                'license_usage': c.get('license_usage', {}),
             }
             for c in catalog['collections']
         ],
+        'excluded_collections': catalog.get('excluded_collections', []),
+        'excluded_pages': catalog.get('excluded_pages', []),
         'pages': [public_page_record(p) for p in catalog['pages']],
         'collisions': [
             {
@@ -1862,12 +2529,27 @@ def cmd_build(args=None):
                     detail = '; '.join(errors or lint_lines[:2]) or 'lint failed'
                     raise InvalidManual(detail)
                 fragment = mandoc_html(path=page['source_path'])
+                raw_source, _ = decode_manual_bytes(
+                    read_bytes(page['source_raw_path'], None))
+                notice = page.get('source_notice', '')
+                for notice_line in notice.splitlines():
+                    if notice_line.strip() and notice_line not in raw_source:
+                        raise InvalidManual(
+                            'original source is missing a preserved license notice')
+                raw_license = detect_license_ids(
+                    raw_source, extract_source_notice(raw_source))
+                if not license_is_verified(raw_license):
+                    raise InvalidManual(
+                        'original source no longer carries a verified license header')
             except (PubError, InvalidManual) as exc:
                 raise PubError(f"{page_title(page)}: {exc}")
             out = gen_man_page(catalog, page, fragment)
             # URL segment is percent-encoded; the on-disk name stays plain and
             # characters allowed in manual names are safe as path components.
             write_site_file(staging, f'man/{page["name"]}.{page["section"]}/index.html', out)
+            source_rel = (f'source/{page["collection"]}/'
+                          f'{page["name"]}.{page["section"]}.txt')
+            write_site_file(staging, source_rel, raw_source)
 
         # Alias routes (only where the alias does not shadow a canonical page).
         for (alias, sec), target in sorted(catalog['by_alias'].items()):
@@ -2088,6 +2770,8 @@ def cmd_status(args):
     print(f'config:      {config_path()}')
     print(f'collections: {len(cols)}')
     print(f'pages:       {len(catalog["pages"])}')
+    print(f'excluded collections: {len(catalog.get("excluded_collections", []))}')
+    print(f'excluded pages: {len(catalog.get("excluded_pages", []))}')
     print(f'collisions:  {len(catalog["collisions"])}')
     print(f'warnings:    {len(catalog["warnings"])}')
     print(f'built site:  {"yes" if os.path.isfile(os.path.join(site, "index.html")) else "no"}')
@@ -2107,11 +2791,14 @@ def cmd_list(args):
         try:
             manifest = load_manifest(slug)
             count = len(manifest.get('pages', []))
+            redist = collection_redistribution(col, manifest)
         except PubError:
             count = 0
+            redist = {'status': 'unverified', 'verified': False}
         name = col.get('name', slug)
         source = col.get('source', '')
-        print(f'{slug:20s} {count:5d} pages  {name:24s} {source}')
+        print(f'{slug:20s} {count:5d} pages  {name:24s} {source}  '
+              f'[{redist["status"]}]')
     return 0
 
 
@@ -2223,7 +2910,11 @@ def cmd_new(args):
         raise PubError(f'file already exists: {path}')
     today = datetime.date.today()
     date_str = f'{today.strftime("%B")} {today.day}, {today.year}'
-    template = man_template(name, section, date_str)
+    template = (
+        '.\" Replace the copyright holder and choose an appropriate license.\n'
+        f'.\" Copyright {today.year}, <copyright holder>\n'
+        '.\" SPDX-License-Identifier: MIT\n'
+        + man_template(name, section, date_str))
     # Validate the template before writing it.
     meta = parse_manual_text(template, name, section)
     errors, lint_lines, bad_rc = mandoc_lint(text=template)
@@ -2272,6 +2963,17 @@ def build_parser():
     p_import.add_argument('--notice-file', action='append', default=[],
                           metavar='FILE',
                           help='notice text to show on pages (repeatable)')
+    p_import.add_argument('--redistribution',
+                          choices=('unverified', 'verified'),
+                          default='unverified',
+                          help='collection-level redistribution permission '
+                               '(default: unverified; unverified collections '
+                               'are never published)')
+    p_import.add_argument('--redistribution-summary', default='',
+                          help='audit summary required when --redistribution '
+                               'is verified')
+    p_import.add_argument('--source-url', default='',
+                          help='upstream source archive URL shown on /licenses/')
 
     p_remove = sub.add_parser('remove', help='remove a collection')
     p_remove.add_argument('collection')

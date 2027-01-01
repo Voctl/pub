@@ -1,3 +1,5 @@
+.\" Copyright 2027, Test Author
+.\" SPDX-License-Identifier: MIT
 .Dd January 1, 2027
 .Dt EINVAL 3const
 .Os TestOS 1.0

@@ -11,8 +11,19 @@ sources.  A page's filename determines its canonical name and section:
 
 `new` writes an mdoc template for sections 2 and 3 (and a generic template for
 other sections).  It validates the template with mandoc and uses exclusive
-creation, so it never overwrites an existing file.  Names and sections are
-validated; sections include `1`-`9`, `3p`, `3type`, `3const`, and `3head`.
+creation, so it never overwrites an existing file.  The template starts with
+a copyright line and an `SPDX-License-Identifier: MIT` header for you to
+review or replace with your chosen license.  Names and sections are validated;
+sections include `1`-`9`, `3p`, `3type`, `3const`, and `3head`.
+
+Every page you want published must keep a recognized copyright/license block
+in its leading comments, for example:
+
+    .\" Copyright 2027, Your Name
+    .\" SPDX-License-Identifier: MIT
+
+Without a recognized verified license the page is stored but excluded from
+rendered pages, search, and `/source/`.
 
 ## mdoc example
 
@@ -92,8 +103,10 @@ as `.BR name (sec)` are recognized when the referenced page exists locally.
 ## Validate and publish
 
     ./scripts/pub check ./my-manuals/man2/mycall.2
-    ./scripts/pub import ./my-manuals --name local
+    ./scripts/pub import ./my-manuals --name local \
+        --redistribution verified \
+        --redistribution-summary "Reviewed source licenses and headers"
     ./scripts/pub build
 
-See [collections.md](collections.md) for compression, symlink, redirect, and
-collision behavior.
+See [collections.md](collections.md) for licensing gates, compression,
+symlink, redirect, and collision behavior.

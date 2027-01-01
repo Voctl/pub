@@ -9,7 +9,9 @@ pages or redistribute unlicensed documentation.
 ## Directory layout
 
 `pub import <directory> [--name SLUG] [--title TITLE] [--description TEXT]
-[--priority N] [--license-file FILE ...] [--notice-file FILE ...]`
+[--priority N] [--license-file FILE ...] [--notice-file FILE ...]
+[--redistribution verified|unverified] [--redistribution-summary TEXT]
+[--source-url URL]`
 
 The importer scans:
 
@@ -54,9 +56,49 @@ with Linux `2const`/`2type`/`3attr` extensions and the other standard
 sections accepted as well.
 
 `--license-file` records full license texts and publishes them on the local
-`/licenses/` page.  `--notice-file` displays a short required notice on every
-page in that collection.  Source copyright/SPDX comment headers are preserved
-from each manual file automatically.
+`/licenses/` page for collections that are published.  `--notice-file`
+displays a short required notice on every page in that collection.
+`--source-url` records the upstream archive URL shown on `/licenses/`.
+Source copyright/SPDX comment headers are preserved from each manual file
+automatically and shown on the page and in the published source file.
+
+## Licensing and publication gate
+
+Publication is opt-in and requires two independent checks:
+
+1. **Collection redistribution status.**  New imports default to
+   `--redistribution unverified`.  A collection is public only when it is
+   explicitly marked `--redistribution verified` together with a non-empty
+   `--redistribution-summary` describing the audit.  Unverified collections
+   remain stored under `PUB_DATA` for local record keeping but none of their
+   pages, aliases, search entries, or sources appear in `PUB_SITE`.
+2. **Per-page source license.**  For a verified collection, every page must
+   carry one or more recognized license identifiers in its leading source
+   comments, and all of them must map to a verified redistribution license.
+   SPDX `SPDX-License-Identifier:` expressions and known legacy
+   `%%%LICENSE_START(...)` / public-domain / explicit permission headers are
+   recognized.  Pages with missing, unknown, or unverified terms are excluded
+   individually from rendered pages, aliases, search, metadata output, and
+   `/source/`.
+
+POSIX.1-2017 pages are imported only as an unverified collection.  The tarball
+includes `POSIX-COPYRIGHT`, which grants limited reprint permission and
+requires its notice, but the exact scope for public redistribution of
+reformatted HTML and nroff sources has not been established, so POSIX pages
+are never published by default.
+
+`/licenses/` reports published collections with their redistribution status
+and audit summary, license names, permissions, conditions, usage counts,
+complete supplied license texts, and every excluded collection with its
+reason.  It also notes per-collection counts of individually excluded pages.
+
+Each verified page's original nroff source is published as plain text at
+`/source/<collection>/<name>.<section>.txt` and linked from the rendered page.
+The source file preserves the copyright and license notice headers verbatim.
+A `.so` redirect page links to the resolved target's nroff source under the
+redirecting page's source route so the published file still carries the full
+license notice; the literal redirect line is retained in
+`PUB_DATA/pages/<slug>/original/`.
 
 ## Source formats
 
@@ -68,7 +110,11 @@ files are skipped and recorded as warnings on the collection.
 
 Compressed sources are decompressed in memory with Python's `gzip`, `bz2`,
 or `lzma` modules and stored decoded under `PUB_DATA/pages/<slug>/`.  The
-original filename and compression are preserved in metadata.
+original nroff source text is also retained at
+`PUB_DATA/pages/<slug>/original/<name>.<section>` with the original filename
+and compression recorded in metadata.  Resolved redirect targets are stored
+separately under `resolved/` when they differ from the original redirect
+file.
 
 ## Symlinks and `.so` redirects
 
@@ -114,14 +160,18 @@ receives a fake link.
 
 ## Managing collections
 
-    ./scripts/pub import ./manuals --name netbsd-local --priority 10
+    ./scripts/pub import ./manuals --name local --priority 10 \
+        --redistribution verified \
+        --redistribution-summary "Reviewed per-page source license headers"
     ./scripts/pub list
     ./scripts/pub check
     ./scripts/pub build
     ./scripts/pub remove netbsd-local
     ./scripts/pub build
 
-`remove` deletes only `PUB_DATA/collections/<slug>` and
+`list` shows each collection's page count and `[verified]` or `[unverified]`
+status.  Build and status report excluded collections and excluded pages on
+stderr/stdout.  `remove` deletes only `PUB_DATA/collections/<slug>` and
 `PUB_DATA/pages/<slug>` and unregisters the slug.  The original import
 directory is never modified.  Existing unrelated data under `PUB_DATA` is
 left untouched.

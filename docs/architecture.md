@@ -12,6 +12,8 @@ overridden by `PUB_DATA`:
     config.json                 registered collections and priorities
     collections/<slug>/         manifest.json per collection
     pages/<slug>/<name>.<sec>   decoded managed copy of each imported source
+    pages/<slug>/original/      preserved original nroff source per page
+    pages/<slug>/resolved/      resolved target source for .so redirect pages
     metadata/index.json         private catalog and import metadata
     sources/                    optional fetched Linux/POSIX source cache
     staging/                    temporary import/build work areas
@@ -27,14 +29,18 @@ by `PUB_SITE`:
     search/search.js
     search/index.json
     licenses/index.html
+    source/<slug>/<name>.<sec>.txt
+                              nroff source for each published page
     static/pub.css
     404.html
     50x.html
 
-Sources, configuration, manifests, downloaded tarballs, and internal metadata
-stay outside the public root.  Regular files in the public site are HTML, CSS,
-one small local JavaScript file, one local search JSON index, the license
-texts page, and the two error pages.
+Configuration, manifests, downloaded tarballs, staging, and internal metadata
+stay outside the public root.  The public site contains only generated HTML,
+CSS, one small local JavaScript file, one local search JSON index, the
+licenses page, plain-text nroff sources for published pages, and the two
+error pages.  Internal manifests, originals for excluded pages, and the
+original `.so` redirect lines are never copied into the public root.
 
 ## Import pipeline
 
@@ -60,20 +66,41 @@ texts page, and the two error pages.
    Failures before the swap leave the previous collection untouched.
 
 Imported sources are stored decoded as UTF-8 text under
-`pages/<slug>/<name>.<section>`.  This avoids serving or retaining compressed
-blobs in the public site and gives renders a stable path.
+`pages/<slug>/<name>.<section>`, with the original nroff text (decoded to
+UTF-8, not rendered) kept at `pages/<slug>/original/<name>.<section>`.  Redirect pages keep the literal
+`.so` source in `original/` and store the resolved target source in
+`resolved/`.  This avoids retaining compressed blobs in the public site,
+preserves showable nroff sources, and gives renders a stable path.
+
+During import, each source's leading copyright/license comment block is
+extracted and license identifiers are detected from SPDX expressions and
+known legacy license blocks.  The manifest records `license_ids`,
+`license_verified`, `original_stored`, `source_stored`, and the collection's
+`redistribution` status (`unverified` by default; `verified` requires a
+non-empty summary).
 
 ## Metadata and catalog
 
 Each manifest stores canonical name, section, title, description, aliases,
 format, date, OS, manual title, headers, types, constants, functions, Xref
 references, original filename/relative path, compression and symlink origin,
-redirect target, SHA-256 of decoded text, timestamp, and lint notes.
+redirect target, license IDs and verification result, original/source storage
+paths, SHA-256 of decoded text, timestamp, and lint notes.  Internal metadata
+also records excluded collections/pages, per-collection license usage, and
+source URLs.  Alias routes, search, related links, and source files are built
+only from the published catalog.
 
 The catalog is recomputed from the manifests and managed sources:
 
 - Collections are ordered by integer priority (lower wins), then slug.
-- The first collection supplying a `(name.lower(), section)` key wins.
+- A collection is public only when its redistribution status is `verified`
+  with a non-empty summary; otherwise it is recorded in
+  `excluded_collections` and none of its pages are considered.
+- Within a verified collection, pages whose detected license IDs are empty
+  or include any unverified license are recorded in `excluded_pages` and are
+  not published individually.
+- The first verified collection supplying a `(name.lower(), section)` key
+  wins.
 - Alias lookups are built from `NAME` entries and do not shadow canonical
   pages.
 - Duplicate canonical keys, intra-collection duplicates, and alias conflicts
@@ -93,8 +120,13 @@ mandoc's headings, synopsis, prototypes, types, examples, lists, tables,
 Xref markup, copyright/authors/history, and head/foot metadata.  The repeated
 mandoc page-header/footer tables are replaced by plain page metadata text;
 leading source copyright/SPDX comments are preserved in the page footer.
-Collection `--license-file` texts are published at `/licenses/`, and
-`--notice-file` notices are shown on affected pages.
+Published pages link to their license terms on `/licenses/` and to their
+preserved nroff source at `/source/<collection>/<name>.<section>.txt`.
+Collection `--license-file` texts and license permissions, conditions, usage
+counts, collection status, and exclusion reports are published at
+`/licenses/`; `--notice-file` notices are shown on affected pages.  Standard
+SPDX 0BSD text is included with an explicit note that the upstream Linux
+man-pages tarball uses the identifier without shipping a separate file.
 
 `<a class="Xr">name(sec)</a>` fragments are rewritten to add an `href` only
 when `name(sec)` resolves to a local canonical page or alias.  Missing targets
@@ -118,8 +150,9 @@ primary page.  The search page uses only local JavaScript and JSON.
 ## Build and deployment atomicity
 
 `build` creates a staging directory beside `PUB_SITE` (same filesystem so
-renames are atomic), renders every page, and validates each stored source
-again.  Only after all pages and assets succeed does it rename the staged
+renames are atomic), renders only published pages, validates each stored
+source and its preserved nroff license header again, and writes its source
+file to `/source/`.  Only after all pages and assets succeed does it rename the staged
 site into place, moving the previous site aside and removing it afterward.
 On any error the staging directory is removed and the old site remains live.
 Internal `metadata/index.json` is written atomically once staging is complete

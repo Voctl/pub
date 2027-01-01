@@ -16,18 +16,42 @@ From the repository root:
     export PUB_SITE="$HOME/.local/share/pub-site"
     mkdir -p "$PUB_DATA" "$PUB_SITE"
 
-    ./scripts/pub import /path/to/manuals --name local --title "Local Manuals"
+    ./scripts/pub import /path/to/manuals --name local --title "Local Manuals" \
+        --redistribution verified \
+        --redistribution-summary "Reviewed per-page source licenses"
     ./scripts/pub build
 
-To populate the site with the licensed Linux man-pages and POSIX section 3p
-collections in one step:
+Imports default to `unverified` and stay out of the public site until an
+audit is explicitly recorded.  Individual pages also require a recognized,
+verified license header even inside a verified collection.
+
+To populate the site with the audited Linux man-pages 6.21.1 collection:
 
     ./scripts/fetch-man-pages
 
-The helper downloads pinned releases from kernel.org, verifies SHA-256
-checksums, imports them, and builds the site.  Subsequent runs reuse the
-cached tarballs under `PUB_DATA/sources`.  `make man-pages` runs the same
-helper with the Makefile's `PUB_DATA`/`PUB_SITE` values.
+The helper downloads the pinned release from kernel.org, verifies its SHA-256
+checksum, imports it as verified with a per-page license gate, and builds the
+site.  Only pages with verified source licenses are published; pages without
+explicit permission remain stored locally in `PUB_DATA` and are reported as
+excluded.  Subsequent runs reuse the cached tarball under `PUB_DATA/sources`.
+`make man-pages` runs the same helper with the Makefile's
+`PUB_DATA`/`PUB_SITE` values.
+
+POSIX.1-2017 pages are optional and disabled by default.  To import them for
+local audit:
+
+    ./scripts/fetch-man-pages --include-posix
+    ./scripts/fetch-man-pages --only posix
+
+The POSIX collection is marked `unverified` because the exact scope of
+permission to redistribute reformatted pages has not been established; its
+pages are excluded from published output, search, and sources.  Add `--only
+posix` when you only need that source.
+
+Existing collections imported before redistribution metadata existed have no
+verified status and are excluded from public output until they are re-imported
+with an explicit `--redistribution verified` audit summary.  Their stored
+files are not deleted.
 
 The checked-in `pub` launcher at the repository root forwards to
 `scripts/pub`.  Both accept environment variables:
@@ -81,10 +105,16 @@ not installed, that check reports `SKIP` rather than claiming a pass.
 
 Then import your own collection and build:
 
-    ./scripts/pub import ./my-manuals --name mymanuals
+    ./scripts/pub import ./my-manuals --name mymanuals \
+        --redistribution verified \
+        --redistribution-summary "Reviewed per-page source licenses"
     ./scripts/pub list
     ./scripts/pub build
     ./scripts/pub status
+
+Check `PUB_SITE/licenses/index.html` for license terms, status, excluded
+collections/pages, and source links, and `PUB_SITE/source/` for the preserved
+nroff sources of published pages.
 
 See [hosting.md](hosting.md) for publishing behind Cloudflare Tunnel and
 [collections.md](collections.md) for directory and compression rules.

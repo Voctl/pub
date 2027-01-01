@@ -42,9 +42,13 @@ build, and read-only nginx serving.
 
 `PUB_DATA` (sources, manifests, config, internal metadata, staging) is never
 written into `PUB_SITE`.  The public root contains only generated HTML,
-local CSS/JS, the public search index, and error pages.  Internal metadata
-and raw sources remain outside the web root.  Builds stage next to the final
-site and atomically swap, preserving the previous successful site on error.
+local CSS/JS, the public search index, plain-text nroff sources for published
+pages under `/source/`, and error pages.  Internal metadata, excluded pages,
+and original `.so` redirect lines remain outside the web root.  Published
+source files carry their copyright and license notices, are required to pass
+the same license verification as rendered pages, and are served as
+`text/plain` with `nosniff`.  Builds stage next to the final site and
+atomically swap, preserving the previous successful site on error.
 
 ## Nginx hardening
 
@@ -59,7 +63,8 @@ site and atomically swap, preserving the previous successful site on error.
 - `X-Content-Type-Options: nosniff` on all responses;
 - `X-Frame-Options: SAMEORIGIN`, `Referrer-Policy: no-referrer`, and a
   restrictive same-origin Content Security Policy;
-- explicit `text/html`, CSS, JavaScript, and JSON content types with UTF-8;
+- explicit `text/html`, CSS, JavaScript, JSON, and `text/plain` source
+  content types with UTF-8;
 - internal `404.html` and `50x.html` error pages.
 
 Nginx should run as an unprivileged user where the environment allows it and

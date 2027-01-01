@@ -191,6 +191,8 @@ B="$TMP/basic"
 mkdir -p "$B/src"
 copy_fixture "$B/src"
 cat >"$B/src/man2/poll.2" <<'EOF'
+.\" Copyright 2027, Test Author
+.\" SPDX-License-Identifier: MIT
 .Dd January 1, 2027
 .Dt POLL 2
 .Os TestOS 1.0
@@ -210,6 +212,8 @@ EOF
 py_compress gz "$B/src/man2/poll.2" "$B/src/man2/poll.2.gz"
 rm "$B/src/man2/poll.2"
 cat >"$B/src/man3/strlen.3" <<'EOF'
+.\" Copyright 2027, Test Author
+.\" SPDX-License-Identifier: MIT
 .Dd January 1, 2027
 .Dt STRLEN 3
 .Os TestOS 1.0
@@ -228,6 +232,8 @@ EOF
 py_compress bz2 "$B/src/man3/strlen.3" "$B/src/man3/strlen.3.bz2"
 rm "$B/src/man3/strlen.3"
 cat >"$B/src/man3/strchr.3" <<'EOF'
+.\" Copyright 2027, Test Author
+.\" SPDX-License-Identifier: MIT
 .Dd January 1, 2027
 .Dt STRCHR 3
 .Os TestOS 1.0
@@ -256,7 +262,8 @@ export PUB_DATA="$B/data"
 export PUB_SITE="$B/site"
 expect_ok "import fixture collection with compressed pages" \
     "$PUB" import "$B/src" --name base --title "Base Manuals" \
-    --license-file "$B/license.txt" --notice-file "$B/notice.txt"
+    --license-file "$B/license.txt" --notice-file "$B/notice.txt" \
+    --redistribution verified --redistribution-summary "Test fixture with audited per-page licenses"
 expect_file "config created in data directory" "$PUB_DATA/config.json"
 expect_file "manifest created for collection" "$PUB_DATA/collections/base/manifest.json"
 expect_file "decoded managed source created" "$PUB_DATA/pages/base/memcpy.3"
@@ -313,6 +320,14 @@ expect_contains "visible collection metadata" "$PUB_SITE/man/memcpy.3/index.html
 expect_contains "visible source metadata" "$PUB_SITE/man/memcpy.3/index.html" '<span>source: man3/memcpy.3</span>'
 expect_contains "visible original file metadata" "$PUB_SITE/man/memcpy.3/index.html" '<span>file: memcpy.3</span>'
 expect_contains "visible date metadata" "$PUB_SITE/man/memcpy.3/index.html" '<span>date: January 1, 2027</span>'
+expect_file "original nroff source published" "$PUB_SITE/source/base/memcpy.3.txt"
+expect_contains "page links to original nroff source" "$PUB_SITE/man/memcpy.3/index.html" 'href="/source/base/memcpy.3.txt"'
+expect_contains "published source preserves copyright notice" "$PUB_SITE/source/base/memcpy.3.txt" 'Copyright 2027, Test Author'
+expect_contains "published source preserves SPDX license notice" "$PUB_SITE/source/base/memcpy.3.txt" 'SPDX-License-Identifier: MIT'
+expect_contains "page links to license terms" "$PUB_SITE/man/memcpy.3/index.html" 'href="/licenses/#license-MIT"'
+expect_contains "licenses page explains permission" "$PUB_SITE/licenses/index.html" 'Permission: Permission is granted to use, copy, modify'
+expect_contains "licenses page explains conditions" "$PUB_SITE/licenses/index.html" 'Conditions: Include the copyright notice and permission notice'
+expect_contains "licenses page shows verified status" "$PUB_SITE/licenses/index.html" 'Status: verified for redistribution'
 expect_contains "mdoc headings preserved" "$PUB_SITE/man/memcpy.3/index.html" 'class="Sh"'
 expect_contains "mdoc synopsis header preserved" "$PUB_SITE/man/memcpy.3/index.html" 'class="In"'
 expect_contains "mdoc synopsis header value preserved" "$PUB_SITE/man/memcpy.3/index.html" 'string.h'
@@ -393,6 +408,10 @@ assert mp['source_file'] == 'memcpy.3'
 assert mp['date'] == 'January 1, 2027'
 assert mp['format'] == 'mdoc'
 assert 'SPDX-License-Identifier: MIT' in mp['source_notice']
+assert mp['license_ids'] == ['MIT']
+assert mp['license_verified'] is True
+assert mp['source_url'] == '/source/base/memcpy.3.txt'
+assert mp['original_relpath'] == 'original/memcpy.3'
 assert 'string.h' in mp['headers'] and 'size_t' in mp['types'] and 'NULL' in mp['constants']
 assert 'memmove' in mp['aliases']
 assert pages[('poll', '2')]['compressed'] == 'gz'
@@ -560,6 +579,8 @@ check_cmd "new 3p template passes source check" "$PUB" check "$N/pages/posixcall
 mkdir -p "$N/pages/man3p" "$N/pages/man2const" "$N/pages/man3attr"
 cat >"$N/pages/man3p/posixfn.3p" <<'EOF'
 '\" et
+.\" Copyright 2027, Test Author
+.\" SPDX-License-Identifier: MIT
 .TH POSIXFN "3P" 2017 "IEEE/The Open Group" "POSIX Programmer's Manual"
 .SH NAME
 posixfn
@@ -568,6 +589,8 @@ posixfn
 A traditional man(7) POSIX page.
 EOF
 cat >"$N/pages/man2const/testconst.2const" <<'EOF'
+.\" Copyright 2027, Test Author
+.\" SPDX-License-Identifier: MIT
 .Dd January 1, 2027
 .Dt TESTCONST 2const
 .Os TestOS
@@ -578,6 +601,8 @@ cat >"$N/pages/man2const/testconst.2const" <<'EOF'
 A test constant.
 EOF
 cat >"$N/pages/man3attr/testattr.3attr" <<'EOF'
+.\" Copyright 2027, Test Author
+.\" SPDX-License-Identifier: MIT
 .Dd January 1, 2027
 .Dt TESTATTR 3attr
 .Os TestOS
@@ -588,7 +613,7 @@ cat >"$N/pages/man3attr/testattr.3attr" <<'EOF'
 A test attribute.
 EOF
 check_cmd "POSIX man page source check" "$PUB" check "$N/pages/man3p/posixfn.3p"
-expect_ok "import newly created pages" "$PUB" import "$N/pages" --name newcol
+expect_ok "import newly created pages" "$PUB" import "$N/pages" --name newcol --redistribution verified --redistribution-summary "New test pages with MIT headers"
 expect_ok "build site with newly created pages" "$PUB" build
 expect_file "new page route rendered" "$PUB_SITE/man/mycall.2/index.html"
 expect_file "new 3p page route rendered" "$PUB_SITE/man/posixcall.3p/index.html"
@@ -653,14 +678,14 @@ printf '\037\213\010\000broken' >"$S/src/man3/corrupt.3.gz"
 printf '.Dd January 1, 2027\n.Dt BAD 3\n.Os TestOS\n.Sh NAME\n.Nm bad\n.Nd bad\n.Sh SYNOPSIS\n.Bl -tag\n' >"$S/src/man3/broken.3"
 
 # Duplicate within one collection: uncompressed must win.
-printf '.Dd January 1, 2027\n.Dt DUP 3\n.Os TestOS\n.Sh NAME\n.Nm dup\n.Nd plain duplicate wins\n' >"$S/src/man3/dup.3"
-printf '.Dd January 1, 2027\n.Dt DUP 3\n.Os TestOS\n.Sh NAME\n.Nm dup\n.Nd compressed duplicate loses\n' >"$S/src/man3/dup.raw"
+printf '.\" SPDX-License-Identifier: MIT\n.Dd January 1, 2027\n.Dt DUP 3\n.Os TestOS\n.Sh NAME\n.Nm dup\n.Nd plain duplicate wins\n' >"$S/src/man3/dup.3"
+printf '.\" SPDX-License-Identifier: MIT\n.Dd January 1, 2027\n.Dt DUP 3\n.Os TestOS\n.Sh NAME\n.Nm dup\n.Nd compressed duplicate loses\n' >"$S/src/man3/dup.raw"
 py_compress gz "$S/src/man3/dup.raw" "$S/src/man3/dup.3.gz"
 rm "$S/src/man3/dup.raw"
 
 # Two pages sharing an alias, to exercise alias collision reporting.
-printf '.Dd January 1, 2027\n.Dt ALIASONE 3\n.Os TestOS\n.Sh NAME\n.Nm aliasone ,\n.Nm sharedalias\n.Nd first alias page\n' >"$S/src/man3/aliasone.3"
-printf '.Dd January 1, 2027\n.Dt ALIASTWO 3\n.Os TestOS\n.Sh NAME\n.Nm aliastwo ,\n.Nm sharedalias\n.Nd second alias page\n' >"$S/src/man3/aliastwo.3"
+printf '.\" SPDX-License-Identifier: MIT\n.Dd January 1, 2027\n.Dt ALIASONE 3\n.Os TestOS\n.Sh NAME\n.Nm aliasone ,\n.Nm sharedalias\n.Nd first alias page\n' >"$S/src/man3/aliasone.3"
+printf '.\" SPDX-License-Identifier: MIT\n.Dd January 1, 2027\n.Dt ALIASTWO 3\n.Os TestOS\n.Sh NAME\n.Nm aliastwo ,\n.Nm sharedalias\n.Nd second alias page\n' >"$S/src/man3/aliastwo.3"
 
 # Arbitrary subdirectories and hidden files are ignored.
 printf '.Dd January 1, 2027\n.Dt HIDDEN 3\n.Os TestOS\n.Sh NAME\n.Nm hidden\n.Nd ignored\n' >"$S/src/other/ignored.3"
@@ -668,7 +693,8 @@ printf '.Dd January 1, 2027\n.Dt GDOT 3\n.Os TestOS\n.Sh NAME\n.Nm gdot\n.Nd dot
 
 export PUB_DATA="$S/data"
 export PUB_SITE="$S/site"
-"$PUB" import "$S/src" --name safety --title "Safety Collection" >"$TMP/out" 2>"$TMP/err"
+"$PUB" import "$S/src" --name safety --title "Safety Collection" \
+    --redistribution verified --redistribution-summary "Safety fixtures with audited per-page licenses" >"$TMP/out" 2>"$TMP/err"
 if [ $? -eq 0 ]; then
     ok "safety collection imports with warnings and skips"
 else
@@ -714,6 +740,10 @@ expect_contains "uncompressed duplicate source chosen" "$S/site/man/dup.3/index.
 expect_not_contains "compressed duplicate not used" "$S/site/man/dup.3/index.html" 'compressed duplicate loses'
 expect_contains "safe redirect renders target content" "$S/site/man/redirect.3/index.html" 'copy bytes between memory areas'
 expect_contains "redirect metadata recorded" "$S/site/man/redirect.3/index.html" '<span>source: man3/redirect.3</span>'
+expect_file "redirect page source published at redirect name" "$S/site/source/safety/redirect.3.txt"
+expect_contains "redirect page source preserves target content" "$S/site/source/safety/redirect.3.txt" 'copy bytes between memory areas'
+expect_contains "redirect page source preserves license notice" "$S/site/source/safety/redirect.3.txt" 'SPDX-License-Identifier: MIT'
+expect_contains "redirect page links to its published source" "$S/site/man/redirect.3/index.html" 'href="/source/safety/redirect.3.txt"'
 
 # Existing unrelated data under PUB_DATA is preserved.
 expect_file "existing repo clone preserved" "$S/data/repos/oldclone/file.txt"
@@ -728,6 +758,10 @@ pages = {(p['name'], p['section']): p for p in meta['pages']}
 assert pages[('linkok', '3')]['symlink'] is True
 assert pages[('redirect', '3')]['redirect_to'] == 'man3/memcpy.3'
 assert pages[('redirect2', '3')]['redirect_to'] == 'man3/redirect.3'
+assert pages[('redirect', '3')]['source_url'] == '/source/safety/redirect.3.txt'
+manifest_pages = {(p['name'], p['section']): p for p in manifest['pages']}
+assert manifest_pages[('redirect', '3')]['original_stored'] == 'original/redirect.3'
+assert manifest_pages[('redirect', '3')]['source_stored'] == 'resolved/redirect.3'
 assert pages[('dup', '3')]['description'] == 'plain duplicate wins'
 assert any(c['name'] == 'dup' and 'dup.3.gz' in c['skipped'] for c in meta['collisions'])
 assert any(c['name'] == 'dup' and c['kept'] == 'man3/dup.3' for c in manifest['collisions'])
@@ -765,6 +799,7 @@ make_page() {
     desc=$4
     mkdir -p "$dir/man$section"
     cat >"$dir/man$section/$name.$section" <<EOF
+.\" SPDX-License-Identifier: MIT
 .Dd January 1, 2027
 .Dt $(printf '%s' "$name" | tr '[:lower:]' '[:upper:]') $section
 .Os TestOS
@@ -777,15 +812,16 @@ make_page "$C/adir" order 3 "from alpha slug"
 make_page "$C/zdir" order 3 "from zeta slug"
 make_page "$C/lowdir" prio 3 "from low priority"
 make_page "$C/highdir" prio 3 "from high priority"
-expect_ok "import zcol at default priority" "$PUB" import "$C/zdir" --name zcol
-expect_ok "import acol at default priority" "$PUB" import "$C/adir" --name acol
-expect_ok "import low collection at priority 20" "$PUB" import "$C/lowdir" --name lowcol --priority 20
-expect_ok "import high collection at priority 10" "$PUB" import "$C/highdir" --name highcol --priority 10
+VSUMMARY="Cross-collection test fixtures"
+expect_ok "import zcol at default priority" "$PUB" import "$C/zdir" --name zcol --redistribution verified --redistribution-summary "$VSUMMARY"
+expect_ok "import acol at default priority" "$PUB" import "$C/adir" --name acol --redistribution verified --redistribution-summary "$VSUMMARY"
+expect_ok "import low collection at priority 20" "$PUB" import "$C/lowdir" --name lowcol --priority 20 --redistribution verified --redistribution-summary "$VSUMMARY"
+expect_ok "import high collection at priority 10" "$PUB" import "$C/highdir" --name highcol --priority 10 --redistribution verified --redistribution-summary "$VSUMMARY"
 expect_ok "build cross-collection catalog" "$PUB" build
 expect_contains "slug lexical tiebreak selects acol" "$C/site/man/order.3/index.html" 'from alpha slug'
 expect_contains "lower numeric priority wins" "$C/site/man/prio.3/index.html" 'from high priority'
 expect_fail "check reports cross-collection collision warnings" "$PUB" check
-expect_ok "reimport low collection with better priority" "$PUB" import "$C/lowdir" --name lowcol --priority 5
+expect_ok "reimport low collection with better priority" "$PUB" import "$C/lowdir" --name lowcol --priority 5 --redistribution verified --redistribution-summary "$VSUMMARY"
 expect_ok "rebuild after priority change" "$PUB" build
 expect_contains "new priority winner replaces page" "$C/site/man/prio.3/index.html" 'from low priority'
 python3 - "$C/data/metadata/index.json" <<'PY'
@@ -809,7 +845,7 @@ A="$TMP/atomic"
 export PUB_DATA="$A/data"
 export PUB_SITE="$A/site"
 copy_fixture "$A/src"
-expect_ok "import atomic test collection" "$PUB" import "$A/src" --name atomic
+expect_ok "import atomic test collection" "$PUB" import "$A/src" --name atomic --redistribution verified --redistribution-summary "Atomic test fixtures with audited per-page licenses"
 expect_ok "initial atomic test build" "$PUB" build
 cp "$A/site/index.html" "$A/index.before"
 cp "$A/data/metadata/index.json" "$A/metadata.before"
@@ -839,7 +875,7 @@ BROKEN="$TMP/checkbroken"
 export PUB_DATA="$BROKEN/data"
 export PUB_SITE="$BROKEN/site"
 copy_fixture "$BROKEN/src"
-expect_ok "import archive for corruption checks" "$PUB" import "$BROKEN/src" --name broken
+expect_ok "import archive for corruption checks" "$PUB" import "$BROKEN/src" --name broken --redistribution verified --redistribution-summary "Corruption check fixtures with audited per-page licenses"
 cp "$BROKEN/data/collections/broken/manifest.json" "$BROKEN/manifest.before"
 printf '{not json\n' >"$BROKEN/data/collections/broken/manifest.json"
 expect_fail "check rejects corrupt manifest" "$PUB" check
@@ -859,6 +895,248 @@ expect_contains "failed import leaves config unchanged" "$BADIMP/data/config.jso
 expect_no_file "failed import does not register collection" "$BADIMP/data/collections/emptycol/manifest.json"
 
 # ---------------------------------------------------------------------------
+# Licensing, redistribution verification, sources, and license descriptions
+# ---------------------------------------------------------------------------
+
+L="$TMP/licensing"
+export PUB_DATA="$L/data"
+export PUB_SITE="$L/site"
+mkdir -p "$L/mixed/man3" "$L/unverified/man3" "$L/posixlike/man3p" "$L/allbad/man3"
+
+cat >"$L/mixed/man3/good.3" <<'EOF'
+.\" Copyright 2027, Test Author
+.\" SPDX-License-Identifier: MIT
+.Dd January 1, 2027
+.Dt GOOD 3
+.Os TestOS
+.Sh NAME
+.Nm good
+.Nd verified MIT page
+.Sh DESCRIPTION
+A page with a verified license.
+EOF
+
+cat >"$L/mixed/man3/zerobsd.3" <<'EOF'
+.\" SPDX-License-Identifier: 0BSD
+.Dd January 1, 2027
+.Dt ZEROSBSD 3
+.Os TestOS
+.Sh NAME
+.Nm zerobsd
+.Nd zero clause BSD page
+.Sh DESCRIPTION
+A page using the 0BSD identifier.
+EOF
+
+cat >"$L/mixed/man3/pd.3" <<'EOF'
+.\" This file is in the public domain, so clarified as of 2027-01-01.
+.Dd January 1, 2027
+.Dt PD 3
+.Os TestOS
+.Sh NAME
+.Nm pd
+.Nd public domain page
+.Sh DESCRIPTION
+A page explicitly dedicated to the public domain.
+EOF
+
+cat >"$L/mixed/man3/legacypermissive.3" <<'EOF'
+.\" Copyright 2027, Test Author
+.\"
+.\" %%%LICENSE_START(PERMISSIVE_MISC)
+.\" Permission is hereby granted, free of charge, to any person obtaining
+.\" a copy of this software and associated documentation files (the
+.\" "Software"), to deal in the Software without restriction, including
+.\" without limitation the rights to use, copy, modify, merge, publish,
+.\" distribute, sublicense, and/or sell copies of the Software.
+.\" %%%LICENSE_END
+.Dd January 1, 2027
+.Dt LEGACYP 3
+.Os TestOS
+.Sh NAME
+.Nm legacyp
+.Nd legacy permissive page
+.Sh DESCRIPTION
+A page with a legacy permissive license block.
+EOF
+
+cat >"$L/mixed/man3/nolicense.3" <<'EOF'
+.Dd January 1, 2027
+.Dt NOLICENSE 3
+.Os TestOS
+.Sh NAME
+.Nm nolicense
+.Nd page without a license
+.Sh DESCRIPTION
+This page deliberately has no copyright or license statement.
+EOF
+
+cat >"$L/mixed/man3/legacybad.3" <<'EOF'
+.\" Copyright, the authors of the Linux man-pages project
+.\"
+.\" %%%LICENSE_START(BSD_ONELINE_CDROM)
+.\" This page was taken from the 4.4BSD-Lite CDROM (BSD license)
+.\" %%%LICENSE_END
+.Dd January 1, 2027
+.Dt LEGACYBAD 3
+.Os TestOS
+.Sh NAME
+.Nm legacybad
+.Nd legacy unverified page
+.Sh DESCRIPTION
+A page whose license reference is not sufficiently explicit.
+EOF
+
+cat >"$L/unverified/man3/hidden.3" <<'EOF'
+.\" Copyright 2027, Test Author
+.\" SPDX-License-Identifier: MIT
+.Dd January 1, 2027
+.Dt HIDDEN 3
+.Os TestOS
+.Sh NAME
+.Nm hidden
+.Nd unverified collection page
+.Sh DESCRIPTION
+A page in a collection that has not been verified.
+EOF
+
+cat >"$L/posixlike/man3p/fnmatch.3p" <<'EOF'
+'\" et
+.TH FNMATCH "3P" 2017 "IEEE/The Open Group" "POSIX Programmer's Manual"
+.SH NAME
+fnmatch
+\(em POSIX-like page without a license header
+.SH DESCRIPTION
+A POSIX-like page used to test collection-level exclusion.
+EOF
+
+cat >"$L/allbad/man3/bad.3" <<'EOF'
+.Dd January 1, 2027
+.Dt BAD 3
+.Os TestOS
+.Sh NAME
+.Nm bad
+.Nd verified collection but unlicensed page
+.Sh DESCRIPTION
+The collection is verified but this page has no source license header.
+EOF
+
+expect_fail "verified import without redistribution summary fails" \
+    "$PUB" import "$L/mixed" --name missing-summary --redistribution verified
+expect_ok "import verified mixed-license collection" \
+    "$PUB" import "$L/mixed" --name mixed --title "Mixed Licenses" \
+    --redistribution verified --redistribution-summary "Per-page licenses audited for this test"
+expect_contains "verified import reports excluded unverified pages" "$TMP/err" 'lack a verified source license'
+expect_ok "import unverified collection by default" \
+    "$PUB" import "$L/unverified" --name unverified-col --title "Unverified Collection"
+expect_contains "unverified import explains publication exclusion" "$TMP/out" 'excluded from the public site'
+expect_ok "import POSIX-like unverified collection" \
+    "$PUB" import "$L/posixlike" --name posix-like --title "POSIX-like Unverified" \
+    --redistribution unverified --redistribution-summary "POSIX redistribution scope not established"
+expect_ok "import verified collection whose pages are all unlicensed" \
+    "$PUB" import "$L/allbad" --name all-bad --title "All Unlicensed" \
+    --redistribution verified --redistribution-summary "Collection audit completed; no page licenses verified"
+expect_ok "build with verified and unverified collections" "$PUB" build
+expect_contains "build reports unverified collection exclusion" "$TMP/err" 'collection excluded from public output: unverified-col'
+expect_contains "build excludes verified collection with no licensed pages" "$TMP/err" 'collection excluded from public output: all-bad'
+expect_contains "build reports unverified page exclusion" "$TMP/err" 'page excluded from public output: nolicense(3) in mixed'
+
+expect_file "verified MIT page published" "$L/site/man/good.3/index.html"
+expect_file "verified 0BSD page published" "$L/site/man/zerobsd.3/index.html"
+expect_file "verified public-domain page published" "$L/site/man/pd.3/index.html"
+expect_file "legacy MIT-equivalent page published" "$L/site/man/legacypermissive.3/index.html"
+expect_no_file "unlicensed page absent from public output" "$L/site/man/nolicense.3/index.html"
+expect_no_file "legacy unverified page absent from public output" "$L/site/man/legacybad.3/index.html"
+expect_no_file "unverified collection page absent from public output" "$L/site/man/hidden.3/index.html"
+expect_no_file "POSIX-like unlicensed page absent from public output" "$L/site/man/fnmatch.3p/index.html"
+expect_no_file "page in all-unlicensed verified collection absent" "$L/site/man/bad.3/index.html"
+expect_no_file "source in all-unlicensed verified collection absent" "$L/site/source/all-bad/bad.3.txt"
+expect_no_file "unlicensed page source absent from public output" "$L/site/source/mixed/nolicense.3.txt"
+expect_no_file "legacy unverified page source absent from public output" "$L/site/source/mixed/legacybad.3.txt"
+expect_no_file "unverified collection source absent from public output" "$L/site/source/unverified-col/hidden.3.txt"
+expect_file "verified page source published" "$L/site/source/mixed/good.3.txt"
+expect_contains "verified source keeps copyright" "$L/site/source/mixed/good.3.txt" 'Copyright 2027, Test Author'
+expect_contains "verified source keeps SPDX notice" "$L/site/source/mixed/good.3.txt" 'SPDX-License-Identifier: MIT'
+expect_contains "published page includes source link" "$L/site/man/good.3/index.html" 'href="/source/mixed/good.3.txt"'
+expect_contains "0BSD license terms described" "$L/site/licenses/index.html" 'BSD Zero Clause License'
+expect_contains "0BSD standard text shown accurately" "$L/site/licenses/index.html" 'standard SPDX text; the upstream tarball omits a separate license file'
+expect_contains "0BSD warranty disclaimer included" "$L/site/licenses/index.html" 'DISCLAIMS ALL WARRANTIES'
+expect_contains "public-domain terms described" "$L/site/licenses/index.html" 'Public domain dedication'
+expect_contains "legacy permissive page classified as MIT" "$L/site/licenses/index.html" 'MIT'
+expect_contains "excluded collection listed on licenses page" "$L/site/licenses/index.html" 'unverified-col'
+expect_contains "excluded collection reason on licenses page" "$L/site/licenses/index.html" 'No verified redistribution permission.'
+expect_contains "POSIX-like excluded summary appears on licenses page" "$L/site/licenses/index.html" 'POSIX redistribution scope not established'
+expect_contains "license page describes excluded pages count" "$L/site/licenses/index.html" 'imported page(s) from this collection are excluded'
+expect_contains "all-unlicensed collection reason on licenses page" "$L/site/licenses/index.html" 'no pages with verified licenses'
+expect_not_contains "excluded page prevented from search index" "$L/site/search/index.json" 'nolicense'
+expect_not_contains "unverified collection prevented from search index" "$L/site/search/index.json" 'hidden'
+expect_not_contains "POSIX-like page prevented from search index" "$L/site/search/index.json" 'fnmatch'
+
+python3 - "$L/data/metadata/index.json" "$L/data/collections/mixed/manifest.json" <<'PY'
+import json, pathlib, sys
+meta = json.loads(pathlib.Path(sys.argv[1]).read_text(encoding='utf-8'))
+manifest = json.loads(pathlib.Path(sys.argv[2]).read_text(encoding='utf-8'))
+pages = {(p['name'], p['section']): p for p in meta['pages']}
+assert set(pages) == {
+    ('good', '3'), ('zerobsd', '3'), ('pd', '3'), ('legacypermissive', '3')
+}, set(pages)
+assert pages[('good', '3')]['license_ids'] == ['MIT']
+assert pages[('zerobsd', '3')]['license_ids'] == ['0BSD']
+assert pages[('pd', '3')]['license_ids'] == ['Public-domain']
+assert pages[('legacypermissive', '3')]['license_ids'] == ['MIT']
+assert pages[('good', '3')]['source_url'] == '/source/mixed/good.3.txt'
+excluded_pages = {(p['name'], p['section']) for p in meta['excluded_pages']}
+assert excluded_pages == {
+    ('nolicense', '3'), ('legacybad', '3'), ('bad', '3')
+}, excluded_pages
+excluded_cols = {c['slug']: c for c in meta['excluded_collections']}
+assert 'unverified-col' in excluded_cols and 'posix-like' in excluded_cols
+assert 'all-bad' in excluded_cols
+assert excluded_cols['all-bad']['reason'] == 'no pages with verified licenses'
+assert manifest['redistribution']['status'] == 'verified'
+assert manifest['redistribution']['summary']
+assert all('original_stored' in p and 'source_stored' in p for p in manifest['pages'])
+assert all('license_ids' in p for p in manifest['pages'])
+PY
+if [ $? -eq 0 ]; then
+    ok "internal metadata records exclusions, source storage, and per-page licenses"
+else
+    bad "internal metadata records exclusions, source storage, and per-page licenses"
+fi
+
+# Fetch helper defaults to Linux only; POSIX is opt-in and unverified.
+expect_ok "fetch helper lists default sources" \
+    python3 "$ROOT/scripts/fetch-man-pages" --list-sources
+expect_contains "fetch helper default selects linux" "$TMP/out" 'linux'
+expect_not_contains "fetch helper default excludes posix" "$TMP/out" 'posix'
+expect_ok "fetch helper includes posix only when requested" \
+    python3 "$ROOT/scripts/fetch-man-pages" --include-posix --list-sources
+expect_contains "fetch helper opt-in selects posix" "$TMP/out" 'posix'
+expect_contains "fetch helper opt-in also keeps linux" "$TMP/out" 'linux'
+expect_ok "fetch helper can select posix only" \
+    python3 "$ROOT/scripts/fetch-man-pages" --only posix --list-sources
+expect_contains "fetch helper posix-only selects posix" "$TMP/out" 'posix'
+expect_not_contains "fetch helper posix-only omits linux" "$TMP/out" 'linux'
+python3 - "$ROOT/scripts/fetch-man-pages" <<'PY'
+import importlib.machinery, importlib.util, pathlib, sys
+path = sys.argv[1]
+loader = importlib.machinery.SourceFileLoader('fetch_man_pages', path)
+spec = importlib.util.spec_from_loader(loader.name, loader)
+mod = importlib.util.module_from_spec(spec)
+loader.exec_module(mod)
+assert mod.SOURCES['linux']['redistribution'] == 'verified'
+assert mod.SOURCES['linux']['redistribution_summary']
+assert mod.SOURCES['posix']['redistribution'] == 'unverified'
+assert 'POSIX-COPYRIGHT' in mod.SOURCES['posix']['license_files']
+assert mod.SOURCES['posix']['redistribution_summary']
+PY
+if [ $? -eq 0 ]; then
+    ok "fetch helper marks linux verified and posix unverified"
+else
+    bad "fetch helper marks linux verified and posix unverified"
+fi
+
+# ---------------------------------------------------------------------------
 # Remove, deploy, and empty-state status
 # ---------------------------------------------------------------------------
 
@@ -867,9 +1145,9 @@ export PUB_DATA="$R/data"
 export PUB_SITE="$R/site"
 copy_fixture "$R/src"
 mkdir -p "$R/other/man3"
-printf '.Dd January 1, 2027\n.Dt OTHER 3\n.Os TestOS\n.Sh NAME\n.Nm other\n.Nd other page\n' >"$R/other/man3/other.3"
-expect_ok "import primary collection" "$PUB" import "$R/src" --name primary
-expect_ok "import second collection" "$PUB" import "$R/other" --name other
+printf '.\" SPDX-License-Identifier: MIT\n.Dd January 1, 2027\n.Dt OTHER 3\n.Os TestOS\n.Sh NAME\n.Nm other\n.Nd other page\n' >"$R/other/man3/other.3"
+expect_ok "import primary collection" "$PUB" import "$R/src" --name primary --redistribution verified --redistribution-summary "Primary test fixtures with audited per-page licenses"
+expect_ok "import second collection" "$PUB" import "$R/other" --name other --redistribution verified --redistribution-summary "Second test fixture with an audited per-page license"
 expect_ok "build with two collections" "$PUB" build
 expect_file "second collection page present before remove" "$R/site/man/other.3/index.html"
 expect_ok "remove second collection" "$PUB" remove other
@@ -913,6 +1191,7 @@ for pattern in \
     'try_files $uri' \
     'application/json' \
     'text/css' \
+    'text/plain' \
     'application/javascript'; do
     expect_contains "nginx config contains: $pattern" "$NC" "$pattern"
 done

@@ -1,0 +1,222 @@
+#!/usr/bin/env python3
+"""Download licensed manual pages, import them into pub, and build the site.
+
+Sources:
+  * Linux man-pages 6.21.1 (kernel.org; freely redistributable licenses)
+  * POSIX.1-2017 manual pages (kernel.org; reprint notice included)
+
+The downloads are cached under PUB_DATA/sources, outside the public site.
+Nothing is downloaded from third-party mirrors and no manual pages are
+fabricated.  Existing collections and unrelated files in PUB_DATA are kept.
+"""
+
+import argparse
+import hashlib
+import os
+import shutil
+import sys
+import tarfile
+import tempfile
+import urllib.request
+
+SOURCES = {
+    'linux': {
+        'slug': 'linux-man-pages',
+        'title': 'Linux man-pages 6.21.1',
+        'description': 'Linux manual pages from the Linux man-pages project',
+        'url': 'https://www.kernel.org/pub/linux/docs/man-pages/'
+               'man-pages-6.21.1.tar.xz',
+        'file': 'man-pages-6.21.1.tar.xz',
+        'sha256': '54a252f685ab8b6f76bed774810be8c2b2d6f090b5f371cfec8a73d38e276bc2',
+        'prefix': 'man-pages-6.21.1/',
+        'want': ('man/', 'LICENSES/', 'AUTHORS', 'README'),
+        'source_dir': 'man',
+        'required': 'man/man2/read.2',
+        'priority': '20',
+        'license_dir': 'LICENSES',
+    },
+    'posix': {
+        'slug': 'posix-man-pages',
+        'title': 'POSIX.1-2017 manual pages',
+        'description': 'POSIX.1-2017 section 3p manual pages',
+        'url': 'https://www.kernel.org/pub/linux/docs/man-pages/'
+               'man-pages-posix/man-pages-posix-2017-a.tar.xz',
+        'file': 'man-pages-posix-2017-a.tar.xz',
+        'sha256': 'ce67bb25b5048b20dad772e405a83f4bc70faf051afa289361c81f9660318bc3',
+        'prefix': 'man-pages-posix-2017/',
+        'want': ('man3p/', 'POSIX-COPYRIGHT', 'README'),
+        'source_dir': '.',
+        'required': 'man3p/fnmatch.3p',
+        'priority': '20',
+        'notice': 'POSIX-COPYRIGHT',
+        'license_files': ('POSIX-COPYRIGHT',),
+    },
+}
+
+
+def default_data():
+    env = os.environ.get('PUB_DATA')
+    if env:
+        return os.path.abspath(env)
+    return os.path.join(os.path.expanduser('~'), '.local', 'share', 'pub-data')
+
+
+def default_site():
+    env = os.environ.get('PUB_SITE')
+    if env:
+        return os.path.abspath(env)
+    return os.path.join(os.path.expanduser('~'), '.local', 'share', 'pub-site')
+
+
+def sha256_file(path):
+    digest = hashlib.sha256()
+    with open(path, 'rb') as fh:
+        for chunk in iter(lambda: fh.read(1024 * 1024), b''):
+            digest.update(chunk)
+    return digest.hexdigest()
+
+
+def download(url, path, expected_sha):
+    if os.path.isfile(path) and sha256_file(path) == expected_sha:
+        return
+    os.makedirs(os.path.dirname(path), exist_ok=True)
+    tmp = path + '.part.' + str(os.getpid())
+    print(f'fetching {url}')
+    request = urllib.request.Request(url, headers={'User-Agent': 'pub-fetch'})
+    try:
+        with urllib.request.urlopen(request, timeout=120) as response:
+            with open(tmp, 'wb') as fh:
+                shutil.copyfileobj(response, fh)
+        actual = sha256_file(tmp)
+        if actual != expected_sha:
+            raise SystemExit(
+                f'checksum mismatch for {url}: got {actual}, expected {expected_sha}')
+        os.replace(tmp, path)
+    except Exception:
+        try:
+            os.unlink(tmp)
+        except OSError:
+            pass
+        raise
+
+
+def safe_extract(tar_path, dest, prefix, wanted):
+    marker = os.path.join(dest, '.pub-extracted')
+    if os.path.isfile(marker):
+        return
+    if os.path.exists(dest) and not os.path.isfile(marker):
+        raise SystemExit(
+            f'refusing to overwrite non-managed directory: {dest}')
+    os.makedirs(os.path.dirname(dest), exist_ok=True)
+    tmp = tempfile.mkdtemp(prefix='.extract-', dir=os.path.dirname(dest))
+    try:
+        with tarfile.open(tar_path, 'r:xz') as tf:
+            for member in tf:
+                name = member.name
+                if not name.startswith(prefix):
+                    continue
+                rel = name[len(prefix):]
+                if not rel:
+                    continue
+                if not any(rel == w or rel.startswith(w)
+                           for w in wanted):
+                    continue
+                parts = [p for p in rel.split('/') if p not in ('', '.')]
+                if not parts or any(p == '..' for p in parts):
+                    raise SystemExit(f'unsafe archive path: {name}')
+                target = os.path.join(tmp, *parts)
+                root = os.path.abspath(tmp)
+                if os.path.commonpath([root, os.path.abspath(target)]) != root:
+                    raise SystemExit(f'unsafe archive path: {name}')
+                if member.isdir():
+                    os.makedirs(target, exist_ok=True)
+                elif member.isfile():
+                    os.makedirs(os.path.dirname(target), exist_ok=True)
+                    source = tf.extractfile(member)
+                    if source is None:
+                        raise SystemExit(f'cannot read archive member: {name}')
+                    with source, open(target, 'wb') as out:
+                        shutil.copyfileobj(source, out)
+                # Ignore symlinks and special files in the archive.
+        with open(os.path.join(tmp, '.pub-extracted'), 'w',
+                  encoding='utf-8') as fh:
+            fh.write('pub extracted source\n')
+        if os.path.exists(dest):
+            shutil.rmtree(dest)
+        os.replace(tmp, dest)
+        tmp = None
+    finally:
+        if tmp and os.path.isdir(tmp):
+            shutil.rmtree(tmp, ignore_errors=True)
+
+
+def run_pub(pub, env, args):
+    import subprocess
+    result = subprocess.run([pub] + args, env=env)
+    if result.returncode != 0:
+        raise SystemExit(result.returncode)
+
+
+def main(argv=None):
+    parser = argparse.ArgumentParser(
+        description='fetch Linux and POSIX manual pages and build the pub site')
+    parser.add_argument('--data', default=default_data(),
+                        help='PUB_DATA directory')
+    parser.add_argument('--site', default=default_site(),
+                        help='PUB_SITE directory')
+    parser.add_argument('--only', choices=('linux', 'posix'),
+                        help='fetch only one source')
+    parser.add_argument('--no-build', action='store_true',
+                        help='import sources without rebuilding the site')
+    args = parser.parse_args(argv)
+
+    root = os.path.dirname(os.path.dirname(os.path.realpath(__file__)))
+    pub = os.path.join(root, 'scripts', 'pub')
+    data = os.path.abspath(args.data)
+    site = os.path.abspath(args.site)
+    env = os.environ.copy()
+    env['PUB_DATA'] = data
+    env['PUB_SITE'] = site
+    source_root = os.path.join(data, 'sources')
+    names = [args.only] if args.only else ['linux', 'posix']
+
+    for name in names:
+        spec = SOURCES[name]
+        tarball = os.path.join(source_root, spec['file'])
+        download(spec['url'], tarball, spec['sha256'])
+        extract = os.path.join(source_root, spec['file'][:-len('.tar.xz')])
+        safe_extract(tarball, extract, spec['prefix'], spec['want'])
+        if not os.path.exists(os.path.join(extract, spec['required'])):
+            raise SystemExit(f'extracted source is incomplete: {extract}')
+        source = os.path.normpath(os.path.join(extract, spec['source_dir']))
+        cmd = [
+            'import', source,
+            '--name', spec['slug'],
+            '--title', spec['title'],
+            '--description', spec['description'],
+            '--priority', spec['priority'],
+        ]
+        license_dir = spec.get('license_dir')
+        if license_dir:
+            for license_name in sorted(
+                    os.listdir(os.path.join(extract, license_dir))):
+                license_path = os.path.join(extract, license_dir, license_name)
+                if os.path.isfile(license_path):
+                    cmd.extend(['--license-file', license_path])
+        if spec.get('notice'):
+            cmd.extend(['--notice-file',
+                        os.path.join(extract, spec['notice'])])
+        for license_name in spec.get('license_files', ()):
+            cmd.extend(['--license-file',
+                        os.path.join(extract, license_name)])
+        run_pub(pub, env, cmd)
+
+    if not args.no_build:
+        run_pub(pub, env, ['deploy'])
+        print(f'pub: manual page site ready at {site}')
+        print('pub: open /sections/ or /search/ in the browser')
+    return 0
+
+
+if __name__ == '__main__':
+    sys.exit(main())

@@ -19,6 +19,16 @@ From the repository root:
     ./scripts/pub import /path/to/manuals --name local --title "Local Manuals"
     ./scripts/pub build
 
+To populate the site with the licensed Linux man-pages and POSIX section 3p
+collections in one step:
+
+    ./scripts/fetch-man-pages
+
+The helper downloads pinned releases from kernel.org, verifies SHA-256
+checksums, imports them, and builds the site.  Subsequent runs reuse the
+cached tarballs under `PUB_DATA/sources`.  `make man-pages` runs the same
+helper with the Makefile's `PUB_DATA`/`PUB_SITE` values.
+
 The checked-in `pub` launcher at the repository root forwards to
 `scripts/pub`.  Both accept environment variables:
 

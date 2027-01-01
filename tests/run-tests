@@ -152,7 +152,7 @@ fi
 # ---------------------------------------------------------------------------
 
 for f in README.md Makefile nginx/pub.conf www/404.html www/50x.html \
-         scripts/pub scripts/pub.py pub tests/run-tests \
+         scripts/pub scripts/pub.py scripts/fetch-man-pages pub tests/run-tests \
          docs/architecture.md docs/install.md docs/collections.md \
          docs/writing-manpages.md docs/hosting.md docs/security.md; do
     expect_file "repository file exists: $f" "$ROOT/$f"
@@ -164,6 +164,8 @@ check_cmd "shell syntax: scripts/pub" sh -n "$ROOT/scripts/pub"
 check_cmd "shell syntax: root launcher" sh -n "$ROOT/pub"
 check_cmd "shell syntax: tests" sh -n "$ROOT/tests/run-tests"
 check_cmd "python compile: script" python3 -m py_compile "$ROOT/scripts/pub.py"
+check_cmd "python compile: fetch helper" python3 -m py_compile "$ROOT/scripts/fetch-man-pages"
+expect_ok "fetch helper help exits zero" python3 "$ROOT/scripts/fetch-man-pages" --help
 expect_ok "CLI help exits zero" "$PUB" help
 expect_fail "CLI with no command exits nonzero" "$PUB"
 expect_fail "CLI unknown command exits nonzero" "$PUB" not-a-command
@@ -247,10 +249,14 @@ rm "$B/src/man3/strchr.3"
 # Keep a copy to verify the importer never edits source files.
 cp -R "$B/src" "$B/src-before"
 
+printf 'Test License Text\n' >"$B/license.txt"
+printf 'Test Notice Text\n' >"$B/notice.txt"
+
 export PUB_DATA="$B/data"
 export PUB_SITE="$B/site"
 expect_ok "import fixture collection with compressed pages" \
-    "$PUB" import "$B/src" --name base --title "Base Manuals"
+    "$PUB" import "$B/src" --name base --title "Base Manuals" \
+    --license-file "$B/license.txt" --notice-file "$B/notice.txt"
 expect_file "config created in data directory" "$PUB_DATA/config.json"
 expect_file "manifest created for collection" "$PUB_DATA/collections/base/manifest.json"
 expect_file "decoded managed source created" "$PUB_DATA/pages/base/memcpy.3"
@@ -277,7 +283,7 @@ for p in index.html sections/index.html section/2/index.html section/3/index.htm
          man/stdio.h.3head/index.html man/poll.2/index.html \
          man/strlen.3/index.html man/strchr.3/index.html \
          search/index.html search/search.js search/index.json \
-         static/pub.css 404.html 50x.html; do
+         licenses/index.html static/pub.css 404.html 50x.html; do
     expect_file "built route/file exists: $p" "$PUB_SITE/$p"
 done
 expect_no_file "built site has no internal config" "$PUB_SITE/config.json"
@@ -294,6 +300,13 @@ expect_contains "memcpy metadata description tag" "$PUB_SITE/man/memcpy.3/index.
 expect_contains "memcpy metadata collection tag" "$PUB_SITE/man/memcpy.3/index.html" '<meta name="pub:collection" content="Base Manuals">'
 expect_contains "memcpy metadata original filename tag" "$PUB_SITE/man/memcpy.3/index.html" '<meta name="pub:original-filename" content="memcpy.3">'
 expect_contains "memcpy metadata date tag" "$PUB_SITE/man/memcpy.3/index.html" '<meta name="pub:date" content="January 1, 2027">'
+expect_contains "memcpy metadata os tag" "$PUB_SITE/man/memcpy.3/index.html" '<meta name="pub:os" content="TestOS 1.0">'
+expect_contains "memcpy source copyright notice preserved" "$PUB_SITE/man/memcpy.3/index.html" 'Copyright 2027, Test Author'
+expect_contains "memcpy source license identifier preserved" "$PUB_SITE/man/memcpy.3/index.html" 'SPDX-License-Identifier: MIT'
+expect_contains "collection notice shown on page" "$PUB_SITE/man/memcpy.3/index.html" 'Test Notice Text'
+expect_contains "license texts published on licenses page" "$PUB_SITE/licenses/index.html" 'Test License Text'
+expect_contains "licenses page linked from site header" "$PUB_SITE/index.html" 'href="/licenses/"'
+expect_not_contains "mandoc header table removed from page chrome" "$PUB_SITE/man/memcpy.3/index.html" '<table class="head">'
 expect_contains "memcpy canonical link" "$PUB_SITE/man/memcpy.3/index.html" '<link rel="canonical" href="/man/memcpy.3/">'
 expect_contains "visible section metadata" "$PUB_SITE/man/memcpy.3/index.html" '<span>section: 3</span>'
 expect_contains "visible collection metadata" "$PUB_SITE/man/memcpy.3/index.html" '<span>collection: Base Manuals</span>'
@@ -379,6 +392,7 @@ assert mp['collection'] == 'base'
 assert mp['source_file'] == 'memcpy.3'
 assert mp['date'] == 'January 1, 2027'
 assert mp['format'] == 'mdoc'
+assert 'SPDX-License-Identifier: MIT' in mp['source_notice']
 assert 'string.h' in mp['headers'] and 'size_t' in mp['types'] and 'NULL' in mp['constants']
 assert 'memmove' in mp['aliases']
 assert pages[('poll', '2')]['compressed'] == 'gz'
@@ -484,7 +498,10 @@ assert '/search/search.js' in html
 assert '/search/index.json' in js
 for blob in (js, html, css):
     assert 'http://' not in blob and 'https://' not in blob
-for forbidden in ('@import', '@font-face', 'animation:', 'transition:', 'gradient', 'url(http'):
+for forbidden in ('@import', '@font-face', 'animation:', 'transition:',
+                  'gradient', 'url(http', 'display: flex', 'display:flex',
+                  'display: grid', 'display:grid', 'box-shadow',
+                  'border-radius'):
     assert forbidden not in css, forbidden
 assert 'fetch(\'/search/index.json\')' in js
 assert 'font-family' in css
@@ -540,11 +557,48 @@ expect_fail "new rejects invalid section" "$PUB" new badpage 99 --dir "$N/pages"
 expect_ok "new supports Posix 3p section" "$PUB" new posixcall 3p --dir "$N/pages"
 check_cmd "new template passes source check" "$PUB" check "$N/pages/mycall.2"
 check_cmd "new 3p template passes source check" "$PUB" check "$N/pages/posixcall.3p"
+mkdir -p "$N/pages/man3p" "$N/pages/man2const" "$N/pages/man3attr"
+cat >"$N/pages/man3p/posixfn.3p" <<'EOF'
+'\" et
+.TH POSIXFN "3P" 2017 "IEEE/The Open Group" "POSIX Programmer's Manual"
+.SH NAME
+posixfn
+\(em match a POSIX name
+.SH DESCRIPTION
+A traditional man(7) POSIX page.
+EOF
+cat >"$N/pages/man2const/testconst.2const" <<'EOF'
+.Dd January 1, 2027
+.Dt TESTCONST 2const
+.Os TestOS
+.Sh NAME
+.Nm testconst
+.Nd test system call constant
+.Sh DESCRIPTION
+A test constant.
+EOF
+cat >"$N/pages/man3attr/testattr.3attr" <<'EOF'
+.Dd January 1, 2027
+.Dt TESTATTR 3attr
+.Os TestOS
+.Sh NAME
+.Nm testattr
+.Nd test function attribute
+.Sh DESCRIPTION
+A test attribute.
+EOF
+check_cmd "POSIX man page source check" "$PUB" check "$N/pages/man3p/posixfn.3p"
 expect_ok "import newly created pages" "$PUB" import "$N/pages" --name newcol
 expect_ok "build site with newly created pages" "$PUB" build
 expect_file "new page route rendered" "$PUB_SITE/man/mycall.2/index.html"
 expect_file "new 3p page route rendered" "$PUB_SITE/man/posixcall.3p/index.html"
 expect_contains "new page template content rendered" "$PUB_SITE/man/mycall.2/index.html" 'short description'
+expect_file "POSIX man page route rendered" "$PUB_SITE/man/posixfn.3p/index.html"
+expect_contains "POSIX man page title normalized" "$PUB_SITE/man/posixfn.3p/index.html" '<title>posixfn(3p) - pub</title>'
+expect_contains "POSIX man page description parsed" "$PUB_SITE/man/posixfn.3p/index.html" 'match a POSIX name'
+expect_contains "POSIX man page section metadata normalized" "$PUB_SITE/man/posixfn.3p/index.html" '<meta name="pub:section" content="3p">'
+expect_file "2const section page rendered" "$PUB_SITE/man/testconst.2const/index.html"
+expect_file "3attr section page rendered" "$PUB_SITE/man/testattr.3attr/index.html"
 
 # Source check error handling and CLI error handling.
 cat >"$N/bad.3" <<'EOF'

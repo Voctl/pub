@@ -13,6 +13,7 @@ overridden by `PUB_DATA`:
     collections/<slug>/         manifest.json per collection
     pages/<slug>/<name>.<sec>   decoded managed copy of each imported source
     metadata/index.json         private catalog and import metadata
+    sources/                    optional fetched Linux/POSIX source cache
     staging/                    temporary import/build work areas
 
 The public site defaults to `$HOME/.local/share/pub-site` and is overridden
@@ -25,13 +26,15 @@ by `PUB_SITE`:
     search/index.html
     search/search.js
     search/index.json
+    licenses/index.html
     static/pub.css
     404.html
     50x.html
 
-Sources, configuration, manifests, and internal metadata stay outside the
-public root.  Regular files in the public site are HTML, CSS, one small local
-JavaScript file, one local search JSON index, and the two error pages.
+Sources, configuration, manifests, downloaded tarballs, and internal metadata
+stay outside the public root.  Regular files in the public site are HTML, CSS,
+one small local JavaScript file, one local search JSON index, the license
+texts page, and the two error pages.
 
 ## Import pipeline
 
@@ -87,7 +90,11 @@ the website ships a compact local JSON index for client-side filtering.
 `mandoc -Thtml -O fragment` renders each managed source.  `pub` wraps the
 fragment in its own minimal HTML document and local stylesheet, preserving
 mandoc's headings, synopsis, prototypes, types, examples, lists, tables,
-Xref markup, copyright/authors/history, and head/foot metadata.
+Xref markup, copyright/authors/history, and head/foot metadata.  The repeated
+mandoc page-header/footer tables are replaced by plain page metadata text;
+leading source copyright/SPDX comments are preserved in the page footer.
+Collection `--license-file` texts are published at `/licenses/`, and
+`--notice-file` notices are shown on affected pages.
 
 `<a class="Xr">name(sec)</a>` fragments are rewritten to add an `href` only
 when `name(sec)` resolves to a local canonical page or alias.  Missing targets

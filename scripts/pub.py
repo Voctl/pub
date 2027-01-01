@@ -21,16 +21,19 @@ import urllib.parse
 MAX_SOURCE_BYTES = 4 * 1024 * 1024
 MANDOC_TIMEOUT = 30
 
-SECTION_ORDER = ['1', '2', '3', '3p', '3type', '3const', '3head',
-                 '4', '5', '6', '7', '8', '9']
+SECTION_ORDER = ['1', '2', '2type', '2const', '3', '3p', '3type', '3const',
+                 '3head', '3attr', '4', '5', '6', '7', '8', '9']
 SECTION_NAMES = {
     '1': 'General commands',
     '2': 'System calls',
+    '2type': 'System call types',
+    '2const': 'System call constants',
     '3': 'Library functions',
     '3p': 'POSIX interfaces',
     '3type': 'Data types',
     '3const': 'Constants',
     '3head': 'Headers',
+    '3attr': 'Function attributes',
     '4': 'Device drivers',
     '5': 'File formats',
     '6': 'Games',
@@ -39,7 +42,7 @@ SECTION_NAMES = {
     '9': 'Kernel interfaces',
 }
 COMPRESSION_SUFFIXES = ('.gz', '.bz2', '.xz')
-SECTION_PATTERN = r'(?:3type|3const|3head|3p|[1-9])'
+SECTION_PATTERN = r'(?:2const|2type|3attr|3type|3const|3head|3p|[1-9])'
 MANFILE_RE = re.compile(r'^([A-Za-z0-9_][A-Za-z0-9_.+-]*)\.(' + SECTION_PATTERN + r')$')
 SAFE_NAME_RE = re.compile(r'^[A-Za-z0-9_][A-Za-z0-9_.+-]*$')
 SLUG_RE = re.compile(r'^[A-Za-z0-9][A-Za-z0-9_-]*$')
@@ -338,6 +341,31 @@ def clean_name_tokens(args):
     return out
 
 
+def normalize_section(section):
+    value = str(section).strip().lower()
+    return value if value in SECTION_ORDER else str(section).strip()
+
+
+def extract_source_notice(text):
+    """Preserve copyright and license comments from manual sources."""
+    found = []
+    for line in text.splitlines()[:160]:
+        s = line.strip()
+        if not (s.startswith('.\\"') or s.startswith("'\\\"")):
+            continue
+        comment = s[3:].strip()
+        if not comment or comment in ('t', 'et', 'e'):
+            continue
+        lower = comment.lower()
+        if ('copyright' in lower or 'spdx' in lower or
+                'license' in lower or 'public domain' in lower):
+            if comment not in found:
+                found.append(comment)
+        elif found and lower in ('or', 'and', 'see below', ''):
+            continue
+    return '\n'.join(found)
+
+
 def parse_section_xr(args):
     toks = split_args(args)
     if not toks:
@@ -351,7 +379,7 @@ def parse_section_xr(args):
             continue
         section = None
         if i + 1 < len(toks):
-            cand = toks[i + 1].strip(',')
+            cand = normalize_section(toks[i + 1].strip(','))
             if cand in SECTION_ORDER:
                 section = cand
                 i += 1
@@ -406,8 +434,8 @@ def parse_mdoc(text, filename_name, filename_section):
             toks = split_args(args)
             if toks:
                 dt_name = toks[0]
-            if len(toks) > 1 and toks[1] in SECTION_ORDER:
-                dt_section = toks[1]
+            if len(toks) > 1 and normalize_section(toks[1]) in SECTION_ORDER:
+                dt_section = normalize_section(toks[1])
             if len(toks) > 2:
                 manual = ' '.join(toks[2:])
         elif macro == 'Os':
@@ -518,7 +546,7 @@ def parse_man(text, filename_name, filename_section):
         if len(th_args) > 0 and th_args[0]:
             title_name = th_args[0]
         if len(th_args) > 1 and th_args[1]:
-            title_section = th_args[1]
+            title_section = normalize_section(th_args[1])
         if len(th_args) > 2:
             date = th_args[2]
         if len(th_args) > 3:
@@ -530,9 +558,11 @@ def parse_man(text, filename_name, filename_section):
     aliases = []
     description = ''
     if name_line:
-        parts = re.split(r'\s*\\-\s*', name_line, maxsplit=1)
+        parts = re.split(r'\s*(?:\\-|\\\(em|\\\[em\])\s*', name_line, maxsplit=1)
         if len(parts) != 2:
             parts = re.split(r'\s+-\s+', name_line, maxsplit=1)
+        if len(parts) != 2:
+            parts = re.split(r'\s+(?:\u2014|\u2013)\s+', name_line, maxsplit=1)
         if len(parts) == 2:
             names_part, description = parts[0], parts[1].strip()
         else:
@@ -772,12 +802,15 @@ def inspect_file(root, path, relpath):
 
     try:
         meta = parse_manual_text(text, fname, fsection)
+        if redirect_to:
+            meta['title'] = f'{fname.upper()}({fsection})'
         lint_lines = validate_manual_text(text, relpath)
     except InvalidManual as exc:
         errors.append(f'invalid manual source skipped: {relpath}: {exc}')
         return None, errors
     except PubError:
         raise
+    source_notice = extract_source_notice(text)
 
     try:
         st = os.stat(path)
@@ -808,6 +841,7 @@ def inspect_file(root, path, relpath):
         'compressed': read_comp[1:] if read_comp else None,
         'symlink': symlink,
         'redirect_to': redirect_to,
+        'source_notice': source_notice,
         'encoding': encoding,
         'updated': updated,
         'sha256': hashlib.sha256(text.encode('utf-8')).hexdigest(),
@@ -820,6 +854,21 @@ def inspect_file(root, path, relpath):
     return rec, errors
 
 
+def read_text_options(paths, label):
+    out = []
+    for path in paths or []:
+        real = os.path.realpath(path)
+        if not os.path.isfile(real):
+            raise PubError(f'{label} file not found: {path}')
+        data = read_bytes(real, None)
+        try:
+            text, _ = decode_manual_bytes(data)
+        except PubError as exc:
+            raise PubError(f'{label} file invalid: {path}: {exc}')
+        out.append({'filename': os.path.basename(path), 'text': text})
+    return out
+
+
 def cmd_import(args):
     directory = args.directory
     if not os.path.exists(directory):
@@ -830,6 +879,8 @@ def cmd_import(args):
 
     slug = safe_slug(args.name or derive_slug(root))
     priority = args.priority
+    licenses = read_text_options(getattr(args, 'license_file', []), 'license')
+    notices = read_text_options(getattr(args, 'notice_file', []), 'notice')
     ensure_layout()
 
     warnings = []
@@ -873,6 +924,8 @@ def cmd_import(args):
             'pages': manifest_pages,
             'collisions': collisions,
             'warnings': warnings,
+            'notices': notices,
+            'licenses': licenses,
         }
 
         col_dir = os.path.join(collections_dir(), slug)
@@ -990,7 +1043,7 @@ def load_manifest(slug):
         raise PubError(f'cannot read manifest for {slug}: {exc}')
     if not isinstance(data, dict) or not isinstance(data.get('pages'), list):
         raise PubError(f'invalid manifest for collection {slug}')
-    for field in ('warnings', 'collisions'):
+    for field in ('warnings', 'collisions', 'notices', 'licenses'):
         if field in data and not isinstance(data[field], list):
             raise PubError(f'invalid manifest for collection {slug}: '
                            f'{field} must be a list')
@@ -1026,8 +1079,22 @@ def compute_catalog(report=True):
 
     chosen = {}
     collisions = []
+    license_entries = []
     for col, manifest in manifests:
         slug = col['slug']
+        col_name = col.get('name', slug)
+        notices = [item for item in manifest.get('notices', [])
+                   if isinstance(item, dict) and
+                   isinstance(item.get('text'), str)]
+        for item in manifest.get('licenses', []):
+            if not isinstance(item, dict) or not isinstance(item.get('text'), str):
+                continue
+            license_entries.append({
+                'collection': slug,
+                'collection_name': col_name,
+                'filename': item.get('filename', 'LICENSE'),
+                'text': item.get('text', ''),
+            })
         raw_pages = manifest.get('pages', [])
         if not isinstance(raw_pages, list):
             raise PubError(f'invalid pages list in manifest for {slug}')
@@ -1057,8 +1124,9 @@ def compute_catalog(report=True):
             key = (name.lower(), section)
             entry = dict(page)
             entry['collection'] = slug
-            entry['collection_name'] = col.get('name', slug)
+            entry['collection_name'] = col_name
             entry['collection_source'] = manifest.get('source', '')
+            entry['collection_notices'] = notices
             page_path = os.path.join(pages_dir(), slug, stored)
             if not is_within(os.path.join(pages_dir(), slug), page_path):
                 raise PubError(f'unsafe page path for {name}({section})')
@@ -1176,6 +1244,7 @@ def compute_catalog(report=True):
         'alias_collisions': sorted(set(alias_collisions)),
         'warnings': warnings,
         'resolve': resolve,
+        'licenses': license_entries,
         'generated_at': datetime.datetime.now(
             datetime.timezone.utc).strftime('%Y-%m-%d %H:%M UTC'),
     }
@@ -1199,6 +1268,7 @@ def public_page_record(page):
         'compressed': page.get('compressed'),
         'symlink': bool(page.get('symlink')),
         'redirect_to': page.get('redirect_to'),
+        'source_notice': page.get('source_notice', ''),
         'headers': page.get('headers', []),
         'types': page.get('types', []),
         'constants': page.get('constants', []),
@@ -1222,122 +1292,52 @@ SITE_CSS = """\
 * { box-sizing: border-box; }
 html { background: #fff; color: #111; }
 body {
-  margin: 0 auto;
-  padding: 0 1rem 2rem 1rem;
-  max-width: 62rem;
-  font-family: Georgia, "Times New Roman", serif;
-  font-size: 17px;
+  max-width: 58rem;
+  margin: 1rem auto;
+  padding: 0 1rem 2rem;
+  font-family: ui-monospace, monospace;
+  font-size: 16px;
   line-height: 1.45;
 }
-a { color: #111; text-decoration: underline; text-underline-offset: 0.12em; }
-a:hover { text-decoration-thickness: 2px; }
-a:visited { color: #333; }
-a:focus-visible { outline: 2px solid #111; outline-offset: 2px; }
-.site-header {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: baseline;
-  gap: 1rem;
-  border-bottom: 1px solid #111;
-  padding: 0.8rem 0 0.5rem 0;
-  margin-bottom: 1rem;
-  font-family: "Courier New", Courier, monospace;
+a { color: #111; }
+header, footer { margin: 0.8rem 0; }
+header a, footer a { margin-right: 0.9rem; }
+main { margin: 1.5rem 0; }
+h1, h2, h3 { font-size: 1.1rem; margin: 1.2rem 0 0.4rem; }
+ul { padding-left: 1.4rem; }
+li { margin: 0.15rem 0; }
+.meta, .page-meta, .crumb, .nav, .related, .desc, .description {
+  margin: 0.4rem 0;
+  font-size: 0.9rem;
 }
-.site-header .brand { font-size: 1.1rem; font-weight: bold; text-decoration: none; }
-.site-header nav { margin-left: auto; }
-.site-header nav a { margin-left: 0.8rem; }
-.breadcrumb, .page-meta, .page-nav, .related, .site-footer {
-  font-family: "Courier New", Courier, monospace;
-  font-size: 0.86rem;
-  color: #222;
+.page-meta span { margin-right: 0.9rem; }
+.manpage { margin-top: 1.2rem; }
+.manpage h1.Sh { font-size: 1rem; margin-top: 1.2rem; }
+.manpage h1.Sh a { text-decoration: none; }
+.manpage p.Pp { margin: 0.6rem 0; }
+.manpage pre { overflow-x: auto; white-space: pre-wrap; }
+.manpage table { border-collapse: collapse; max-width: 100%; }
+.manpage td, .manpage th {
+  padding: 0.1rem 0.6rem 0.1rem 0;
+  text-align: left;
+  vertical-align: top;
 }
-.breadcrumb { margin-bottom: 0.8rem; }
-h1 { font-size: 1.55rem; margin: 0.2rem 0 0.3rem 0; }
-h1, h2, h3 { font-family: "Courier New", Courier, monospace; }
-h2 { font-size: 1.2rem; margin-top: 1.6rem; border-bottom: 1px solid #bbb; }
-.description { margin-bottom: 0.5rem; }
-.page-meta { margin: 0.4rem 0 0.8rem 0; }
-.page-meta span { margin-right: 1.1rem; }
-ul.man-list, ul.section-list { list-style: none; padding-left: 0; }
-ul.man-list li, ul.section-list li { padding: 0.15rem 0; }
-.prominent {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 1rem;
-  margin: 1rem 0 1.2rem 0;
-  font-family: "Courier New", Courier, monospace;
-}
-.prominent a {
-  border: 1px solid #111;
-  padding: 0.5rem 0.8rem;
-  text-decoration: none;
-}
-.prominent a:hover { background: #f2f2f2; text-decoration: underline; }
-.manpage { margin-top: 1rem; }
-.manpage table.head, .manpage table.foot {
-  width: 100%;
-  border-collapse: collapse;
-  font-family: "Courier New", Courier, monospace;
+.notice {
+  margin: 1.5rem 0 0;
+  padding-top: 0.5rem;
+  border-top: 1px solid #111;
+  white-space: pre-wrap;
   font-size: 0.85rem;
 }
-.manpage td.head-ltitle, .manpage td.foot-date { text-align: left; }
-.manpage td.head-vol { text-align: center; }
-.manpage td.head-rtitle, .manpage td.foot-os { text-align: right; }
-.manual-text { margin-top: 0.5rem; }
-.Sh { margin-top: 1.2rem; }
-h1.Sh {
-  font-size: 1.05rem;
-  border-bottom: 1px solid #bbb;
-  padding-bottom: 0.15rem;
-}
-h1.Sh a.permalink { color: inherit; text-decoration: none; }
-p.Pp { margin: 0.65rem 0; }
-code, pre, var, .Ft, .Fn, .Fa, .In, .Dv, .Xr, .Nm, .Vt, .Li {
-  font-family: "Courier New", Courier, monospace;
-}
-code.Fn, var.Ft, .Fn { font-weight: bold; }
-code.In { font-weight: bold; }
-pre {
-  background: #f7f7f7;
-  border-left: 2px solid #555;
-  padding: 0.55rem 0.75rem;
-  overflow-x: auto;
-  font-size: 0.9rem;
-  line-height: 1.35;
-}
-table {
-  border-collapse: collapse;
+.search-form input, .search-form select, .search-form button {
+  font: inherit;
   max-width: 100%;
 }
-td, th { padding: 0.15rem 0.5rem; vertical-align: top; text-align: left; }
-.Bl-tag, .Bl-item, dl { margin: 0.5rem 0; }
-.Bl-diag > dt { font-weight: bold; }
-.related { margin-top: 1rem; }
-.related ul { margin: 0.2rem 0; }
-.page-nav {
-  margin-top: 1.5rem;
-  padding-top: 0.6rem;
-  border-top: 1px solid #111;
-}
-.page-nav a { margin-right: 1rem; }
-.search-form input, .search-form select, .search-form button {
-  font-family: "Courier New", Courier, monospace;
-  font-size: 0.95rem;
-  padding: 0.25rem 0.4rem;
-}
-.search-form input[type=search] { width: min(24rem, 70vw); }
-.search-result { margin: 0.5rem 0; }
-.search-result .meta { color: #333; font-family: "Courier New", Courier, monospace; font-size: 0.82rem; }
-.site-footer {
-  margin-top: 2.5rem;
-  border-top: 1px solid #bbb;
-  padding-top: 0.5rem;
-}
-@media (max-width: 700px) {
-  body { font-size: 16px; padding: 0 0.7rem 1.5rem 0.7rem; }
-  .site-header nav { margin-left: 0; }
-  .site-header nav a { margin-left: 0; margin-right: 0.8rem; }
-  .page-meta span { display: block; margin-right: 0; }
+.site-header { border-bottom: 1px solid #111; padding-bottom: 0.5rem; }
+.site-footer { border-top: 1px solid #111; padding-top: 0.5rem; }
+@media (max-width: 40rem) {
+  body { margin: 0.5rem auto; padding: 0 0.7rem 1.5rem; }
+  .page-meta span { display: block; margin: 0; }
 }
 """
 
@@ -1460,13 +1460,13 @@ def base_page(title, body, breadcrumb='', head_extra=''):
         '</head>\n'
         '<body>\n'
         '<header class="site-header">'
-        '<a class="brand" href="/">pub</a>'
-        '<span>UNIX manual pages</span>'
-        '<nav><a href="/sections/">sections</a>'
-        '<a href="/search/">search</a></nav>'
+        '<a href="/">pub</a> '
+        '<a href="/sections/">sections</a> '
+        '<a href="/search/">search</a> '
+        '<a href="/licenses/">licenses</a>'
         '</header>\n'
         '<main>\n'
-        + (f'<div class="breadcrumb">{breadcrumb}</div>\n' if breadcrumb else '')
+        + (f'<div class="crumb">{breadcrumb}</div>\n' if breadcrumb else '')
         + body +
         '\n</main>\n'
         '<footer class="site-footer">'
@@ -1544,20 +1544,11 @@ def write_site_file(site_root, relpath, content):
 
 def gen_homepage(catalog):
     sections = [s for s in SECTION_ORDER if s in catalog['sections']]
-    prominent = []
-    for sec in ('2', '3'):
-        if sec in catalog['sections']:
-            count = len(catalog['sections'][sec])
-            prominent.append(
-                f'<a href="{href_attr(section_url(sec))}">'
-                f'{e(section_title(sec))} ({count})</a>')
     body = ['<h1>pub</h1>\n']
-    body.append('<div class="description">UNIX manual pages, focused on C and system interfaces.</div>\n')
-    if prominent:
-        body.append('<div class="prominent">' + ''.join(prominent) + '</div>\n')
+    body.append('<div class="desc">UNIX manual pages</div>\n')
     body.append(
         '<form class="search-form" action="/search/" method="get">'
-        '<input type="search" name="q" placeholder="search manual pages">'
+        '<input type="search" name="q" placeholder="search manual pages"> '
         '<button type="submit">search</button></form>\n')
     body.append('<h2>Sections</h2>\n')
     if sections:
@@ -1566,8 +1557,7 @@ def gen_homepage(catalog):
             count = len(catalog['sections'][sec])
             body.append(
                 f'<li><a href="{href_attr(section_url(sec))}">'
-                f'{e(section_title(sec))}</a> '
-                f'<span>({count})</span></li>\n')
+                f'{e(section_title(sec))}</a> ({count})</li>\n')
         body.append('</ul>\n')
     else:
         body.append('<div>No manual pages imported.</div>\n')
@@ -1583,8 +1573,7 @@ def gen_sections_page(catalog):
             count = len(catalog['sections'][sec])
             body.append(
                 f'<li><a href="{href_attr(section_url(sec))}">'
-                f'{e(section_title(sec))}</a> '
-                f'<span>({count})</span></li>\n')
+                f'{e(section_title(sec))}</a> ({count})</li>\n')
         body.append('</ul>\n')
     else:
         body.append('<div>No manual pages imported.</div>\n')
@@ -1594,7 +1583,7 @@ def gen_sections_page(catalog):
 def gen_section_page(catalog, sec):
     pages = catalog['sections'][sec]
     body = [f'<h1>{e(section_title(sec))}</h1>\n']
-    body.append(f'<div class="description">{len(pages)} page(s)</div>\n')
+    body.append(f'<div class="desc">{len(pages)} page(s)</div>\n')
     body.append('<ul class="man-list">\n')
     for page in pages:
         desc = page.get('description', '')
@@ -1602,7 +1591,7 @@ def gen_section_page(catalog, sec):
             f'<li><a href="{href_attr(page["url"])}">{e(page_title(page))}</a>'
             + (f' - {e(desc)}' if desc else '') + '</li>\n')
     body.append('</ul>\n')
-    body.append(f'<div class="page-nav"><a href="/sections/">all sections</a></div>\n')
+    body.append('<div class="nav"><a href="/sections/">all sections</a></div>\n')
     crumb = nav_breadcrumb([('pub', '/'), ('sections', '/sections/'),
                             (section_title(sec), None)])
     return base_page(f'{section_title(sec)} - pub', ''.join(body), crumb)
@@ -1610,10 +1599,15 @@ def gen_section_page(catalog, sec):
 
 def gen_man_page(catalog, page, mandoc_fragment):
     fragment = linkify_xr(mandoc_fragment, catalog)
+    # The mandoc page header/footer repeat information shown below in plain
+    # text; keep the page body without those two layout tables.
+    fragment = re.sub(r'<table class="(?:head|foot)">.*?</table>\s*', '',
+                      fragment, flags=re.S)
     desc = page.get('description', '')
     collection_name = page.get('collection_name', page.get('collection', ''))
     source_file = page.get('source_file', '')
     date = page.get('date', '')
+    os_name = page.get('os', '')
     head_extra = [
         f'<meta name="description" content="{e(desc)}">\n',
         f'<meta name="pub:name" content="{e(page["name"])}">\n',
@@ -1623,6 +1617,7 @@ def gen_man_page(catalog, page, mandoc_fragment):
         f'<meta name="pub:collection" content="{e(collection_name)}">\n',
         f'<meta name="pub:original-filename" content="{e(source_file)}">\n',
         f'<meta name="pub:date" content="{e(date)}">\n',
+        f'<meta name="pub:os" content="{e(os_name)}">\n',
         f'<link rel="canonical" href="{href_attr(page["url"])}">\n',
     ]
     body = []
@@ -1638,6 +1633,8 @@ def gen_man_page(catalog, page, mandoc_fragment):
     meta_bits.append(f'<span>file: {e(source_file)}</span>')
     if date:
         meta_bits.append(f'<span>date: {e(date)}</span>')
+    if os_name:
+        meta_bits.append(f'<span>os: {e(os_name)}</span>')
     if page.get('updated'):
         meta_bits.append(f'<span>updated: {e(page["updated"])}</span>')
     body.append('<div class="page-meta">' + ''.join(meta_bits) + '</div>\n')
@@ -1646,6 +1643,10 @@ def gen_man_page(catalog, page, mandoc_fragment):
     if aliases:
         body.append(f'<div class="page-meta"><span>aliases: {e(", ".join(aliases))}</span></div>\n')
     body.append(f'<article class="manpage">{fragment}</article>\n')
+    if page.get('source_notice'):
+        body.append('<pre class="notice">' + e(page['source_notice']) + '</pre>\n')
+    for notice in page.get('collection_notices', []):
+        body.append('<pre class="notice">' + e(notice.get('text', '')) + '</pre>\n')
 
     nav = []
     prev = page.get('prev')
@@ -1700,6 +1701,25 @@ def gen_alias_page(catalog, alias, section, target):
                   f'<link rel="canonical" href="{href_attr(target_url)}">\n')
     return base_page(f'{alias}({section}) - pub', ''.join(body), crumb,
                      head_extra), ''
+
+
+def gen_licenses_page(catalog):
+    entries = catalog.get('licenses', [])
+    body = ['<h1>Licenses</h1>\n']
+    if not entries:
+        body.append('<div>No license texts recorded.</div>\n')
+        return base_page('Licenses - pub', ''.join(body),
+                         nav_breadcrumb([('pub', '/'), ('licenses', None)]))
+    current = None
+    for item in entries:
+        key = (item.get('collection', ''), item.get('collection_name', ''))
+        if key != current:
+            current = key
+            body.append(f'<h2>{e(item.get("collection_name", ""))}</h2>\n')
+        body.append(f'<h3>{e(item.get("filename", "License"))}</h3>\n')
+        body.append('<pre class="notice">' + e(item.get('text', '')) + '</pre>\n')
+    crumb = nav_breadcrumb([('pub', '/'), ('licenses', None)])
+    return base_page('Licenses - pub', ''.join(body), crumb)
 
 
 def gen_search_page(catalog):
@@ -1864,6 +1884,8 @@ def cmd_build(args=None):
         write_site_file(staging, 'search/index.json',
                         json.dumps(public_search_index(catalog),
                                    ensure_ascii=False, separators=(',', ':')) + '\n')
+        write_site_file(staging, 'licenses/index.html',
+                        gen_licenses_page(catalog))
 
         # Static error pages from www/, or small built-in fallbacks.
         scripts_dir = os.path.dirname(os.path.realpath(__file__))
@@ -2244,6 +2266,12 @@ def build_parser():
     p_import.add_argument('--description', default='', help='collection description')
     p_import.add_argument('--priority', type=int, default=100,
                           help='precedence (lower wins; default 100)')
+    p_import.add_argument('--license-file', action='append', default=[],
+                          metavar='FILE',
+                          help='license text to publish on /licenses/ (repeatable)')
+    p_import.add_argument('--notice-file', action='append', default=[],
+                          metavar='FILE',
+                          help='notice text to show on pages (repeatable)')
 
     p_remove = sub.add_parser('remove', help='remove a collection')
     p_remove.add_argument('collection')

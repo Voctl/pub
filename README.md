@@ -19,6 +19,25 @@ Requirements
 - `gzip`, `bzip2`, and `xz` content is read by `pub` with Python's standard
   library; the command-line tools are not required to import compressed pages
 
+Ready-made manual pages
+-----------------------
+
+Fetch the official Linux man-pages 6.21.1 and POSIX.1-2017 section 3p pages
+from kernel.org, verify their SHA-256 checksums, import them, and build the
+site in one command:
+
+    ./scripts/fetch-man-pages
+
+or:
+
+    make man-pages
+
+The download is cached under `PUB_DATA/sources`; the source tarballs include
+their license texts.  The generated site gets the manual pages, source
+copyright notices, and a local `/licenses/` page.  No unlicensed manuals are
+scraped, and existing collections/data in `PUB_DATA` are preserved.  Requires
+network access to `www.kernel.org` for the first download.
+
 Quick start
 -----------
 
@@ -44,6 +63,7 @@ Command line
 
     pub import <directory> [--name SLUG] [--title TITLE]
                            [--description TEXT] [--priority N]
+                           [--license-file FILE ...] [--notice-file FILE ...]
     pub remove <collection>
     pub list
     pub build
@@ -89,6 +109,7 @@ Website routes
     /section/<section>/       alphabetical section index
     /man/<name>.<section>/    rendered manual page
     /search/                  local search page
+    /licenses/                imported collection license texts
 
 The same name in different sections is a distinct page.  Local `.Xr`
 references become links only when the target exists in the catalog; missing
@@ -100,6 +121,7 @@ Repository layout
 
     scripts/pub          POSIX shell entry point
     scripts/pub.py       implementation, renderer, and metadata manager
+    scripts/fetch-man-pages  licensed Linux/POSIX manual fetch and import
     pub                  repo-root launcher
     www/                 static 404 and 50x error pages
     nginx/pub.conf       nginx server block for port 8080

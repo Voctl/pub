@@ -9,13 +9,14 @@ pages or redistribute unlicensed documentation.
 ## Directory layout
 
 `pub import <directory> [--name SLUG] [--title TITLE] [--description TEXT]
-[--priority N]`
+[--priority N] [--license-file FILE ...] [--notice-file FILE ...]`
 
 The importer scans:
 
 - files at the top level of `<directory>`;
 - files directly inside `<directory>/man<section>/` for sections `1` through
-  `9` and the C/POSIX extensions `3p`, `3type`, `3const`, and `3head`.
+  `9` and the C/POSIX extensions `2const`, `2type`, `3p`, `3type`, `3const`,
+  `3head`, and `3attr`.
 
 Other subdirectories are ignored, including hidden directories and VCS
 metadata.  Symlinked directories are skipped with a warning.  Recognized
@@ -41,13 +42,21 @@ The sections and titles shown on the site are:
     1 General commands       6 Games
     2 System calls           7 Miscellaneous
     3 Library functions      8 System administration
+    2type System call types   3attr Function attributes
+    2const System call constants
     3p POSIX interfaces      9 Kernel interfaces
     3type Data types
     3const Constants
     3head Headers
 
 Sections 2, 3, `3p`, `3type`, `3const`, and `3head` are the primary focus,
-but the other standard sections are accepted.
+with Linux `2const`/`2type`/`3attr` extensions and the other standard
+sections accepted as well.
+
+`--license-file` records full license texts and publishes them on the local
+`/licenses/` page.  `--notice-file` displays a short required notice on every
+page in that collection.  Source copyright/SPDX comment headers are preserved
+from each manual file automatically.
 
 ## Source formats
 

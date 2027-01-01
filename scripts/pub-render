@@ -36,216 +36,27 @@ except ImportError:
 # ---------------------------------------------------------------------------
 
 SITE_CSS = """\
-/* pub -- source cross-reference browser */
-/* Traditional UNIX source browser style */
-
-:root {
-  --bg:       #ffffff;
-  --fg:       #000000;
-  --link:     #00008b;
-  --visited:  #551a8b;
-  --border:   #999999;
-  --codebg:   #f8f8f8;
-  --headbg:   #eeeeee;
-  --linkcol:  #0000cc;
-  --mono:     "Courier New", Courier, monospace;
-  --sans:     "Helvetica Neue", Helvetica, Arial, sans-serif;
-}
-
-* { box-sizing: border-box; }
-
-body {
-  background: var(--bg);
-  color: var(--fg);
-  font-family: var(--sans);
-  font-size: 14px;
-  margin: 0;
-  padding: 0;
-}
-
-a             { color: var(--link); }
-a:visited     { color: var(--visited); }
-a:hover       { text-decoration: underline; }
-
-pre, code, tt { font-family: var(--mono); font-size: 13px; }
-
-/* Page layout */
-#header {
-  background: var(--headbg);
-  border-bottom: 1px solid var(--border);
-  padding: 4px 12px;
-  font-size: 13px;
-}
-#header a { text-decoration: none; color: var(--fg); font-weight: bold; }
-#header a:hover { text-decoration: underline; }
-
-#nav {
-  padding: 2px 12px;
-  font-size: 12px;
-  color: #555;
-  border-bottom: 1px solid #ddd;
-  background: #fafafa;
-}
-#nav a { color: var(--link); text-decoration: none; }
-#nav a:hover { text-decoration: underline; }
-#nav span { margin: 0 3px; color: #999; }
-
-#content {
-  padding: 12px;
-  max-width: 1200px;
-}
-
-h1 { font-size: 16px; margin: 8px 0 4px 0; border-bottom: 1px solid var(--border); padding-bottom: 2px; }
-h2 { font-size: 14px; margin: 8px 0 4px 0; }
-h3 { font-size: 13px; margin: 6px 0 4px 0; }
-
-/* Tables */
-table        { border-collapse: collapse; }
-th, td       { padding: 2px 8px; text-align: left; vertical-align: top; }
-th           { background: var(--headbg); border-bottom: 1px solid var(--border); font-size: 12px; }
-tr:hover td  { background: #f0f0f0; }
-
-/* Directory listing */
-.dir-table { width: 100%; font-size: 13px; }
-.dir-table td { padding: 1px 8px; }
-.dir-name   { font-family: var(--mono); }
-.dir-size   { text-align: right; color: #555; white-space: nowrap; }
-.dir-lang   { color: #555; font-size: 12px; }
-.dir-icon   { width: 18px; color: #888; }
-
-/* Source view */
-.source-meta { font-size: 12px; color: #555; margin-bottom: 8px; }
-
-.source-table {
-  width: 100%;
-  border: 1px solid var(--border);
-  font-family: var(--mono);
-  font-size: 12px;
-  line-height: 1.4;
-  background: var(--codebg);
-}
-.source-table td { padding: 0; vertical-align: top; }
-
-.ln-col {
-  background: var(--headbg);
-  border-right: 1px solid var(--border);
-  text-align: right;
-  user-select: none;
-  -webkit-user-select: none;
-  padding: 0 6px;
-  min-width: 40px;
-  white-space: nowrap;
-}
-.ln-col a {
-  color: #666;
-  text-decoration: none;
-  display: block;
-}
-.ln-col a:hover  { color: #000; background: #ddd; }
-.ln-col a:target { background: #ffffaa; color: #000; }
-
-.code-col { padding: 0 8px; white-space: pre; overflow-x: auto; }
-
-/* Pygments highlight target line */
-tr:target .code-col { background: #ffffaa; }
-tr:target .ln-col a { background: #ffffaa; color: #000; }
-
-/* Plain source (no pygments) */
-.plain-source {
-  border: 1px solid var(--border);
-  background: var(--codebg);
-  padding: 8px;
-  overflow-x: auto;
-  font-family: var(--mono);
-  font-size: 12px;
-  line-height: 1.4;
-  counter-reset: ln;
-}
-.plain-source .line::before {
-  counter-increment: ln;
-  content: counter(ln);
-  display: inline-block;
-  min-width: 36px;
-  text-align: right;
-  margin-right: 8px;
-  color: #888;
-  user-select: none;
-  -webkit-user-select: none;
-}
-.plain-source .line:target { background: #ffffaa; }
-
-/* Symbol page */
-.sym-name  { font-family: var(--mono); font-size: 16px; font-weight: bold; margin: 8px 0; }
-.sym-kind  { font-size: 12px; color: #555; margin-bottom: 8px; }
-.sym-section { margin: 12px 0; }
-.sym-section h3 { font-size: 13px; border-bottom: 1px solid #ccc; padding-bottom: 2px; }
-.sym-entry { font-family: var(--mono); font-size: 12px; padding: 1px 0; }
-.sym-entry a { color: var(--link); }
-.sym-excerpt { color: #555; font-style: normal; margin-left: 16px; font-size: 12px; white-space: pre; }
-.ref-count { color: #777; font-weight: normal; font-size: 12px; }
-.ref-all-link { font-size: 12px; font-weight: normal; }
-.search-refs { font-size: 12px; }
-
-/* Search */
-.search-form { margin: 8px 0; }
-.search-form input[type=text] {
-  font-family: var(--mono);
-  font-size: 13px;
-  padding: 3px 6px;
-  border: 1px solid var(--border);
-  width: 300px;
-}
-.search-form input[type=submit] {
-  font-size: 13px;
-  padding: 3px 10px;
-  margin-left: 4px;
-  border: 1px solid var(--border);
-  background: var(--headbg);
-  cursor: pointer;
-}
-.search-form select {
-  font-size: 13px;
-  padding: 3px 6px;
-  margin-left: 4px;
-  border: 1px solid var(--border);
-}
-.search-result { margin: 6px 0; font-size: 13px; }
-.search-result .loc { font-family: var(--mono); font-size: 12px; }
-.search-excerpt { font-family: var(--mono); font-size: 12px; color: #555; margin-left: 16px; white-space: pre; }
-
-/* Project index */
-.project-list { margin: 8px 0; }
-.project-entry {
-  border-top: 1px solid #ddd;
-  padding: 6px 0;
-}
-.project-entry:last-child { border-bottom: 1px solid #ddd; }
-.project-name { font-family: var(--mono); font-weight: bold; font-size: 14px; }
-.project-desc { font-size: 13px; color: #333; margin: 2px 0; }
-.project-meta { font-size: 12px; color: #666; margin: 2px 0; }
-.project-meta span { margin-right: 12px; }
-
-/* Pygments theme override for minimal look */
-.highlight       { background: var(--codebg) !important; }
-.highlight pre   { margin: 0; padding: 0; }
-
-/* Mobile */
-@media (max-width: 700px) {
-  #content { padding: 8px; }
-  .search-form input[type=text] { width: 200px; }
-  .source-table { font-size: 11px; }
-  .dir-size { display: none; }
-}
-
-/* Footer */
-#footer {
-  margin-top: 24px;
-  padding: 6px 12px;
-  border-top: 1px solid #ddd;
-  font-size: 11px;
-  color: #888;
-}
-#footer a { color: #888; }
+body { background: #fff; color: #000; font-family: monospace; font-size: 14px; margin: 16px; }
+a { color: #0000cc; }
+#header { margin-bottom: 8px; }
+#nav { margin-bottom: 12px; color: #555; }
+h1 { font-size: 16px; }
+h2, h3 { font-size: 14px; }
+.listing { list-style: none; padding: 0; margin: 0; }
+.listing li { padding: 1px 0; }
+.muted { color: #666; }
+.src { border: 1px solid #ccc; background: #f8f8f8; overflow-x: auto; }
+.line { display: block; white-space: pre; font-family: monospace; font-size: 13px; line-height: 1.4; }
+.line:target { background: #ffffaa; }
+.ln { display: inline-block; width: 4em; text-align: right; padding-right: 8px; color: #888; text-decoration: none; }
+.code { padding-right: 8px; }
+.sym-name { font-family: monospace; font-size: 16px; font-weight: bold; }
+.sym-kind { color: #555; font-size: 12px; }
+.sym-section { margin-top: 12px; }
+.sym-entry { font-family: monospace; font-size: 13px; }
+.sym-excerpt { color: #555; font-family: monospace; font-size: 12px; margin-left: 16px; white-space: pre; }
+#footer { margin-top: 24px; color: #888; font-size: 11px; }
+.highlight { background: #f8f8f8 !important; }
 """
 
 # ---------------------------------------------------------------------------
@@ -602,12 +413,12 @@ def render_source(text, filename, lang, tags_for_project, slug=''):
         except (ClassNotFound, Exception):
             highlighted_lines = None
 
-    parts = ['<table class="source-table">\n']
+    parts = ['<div class="src">\n']
     for i, raw_line in enumerate(lines):
         lineno = i + 1
         anchor = f'L{lineno}'
 
-        # Highlighted or plain code cell
+        # Highlighted or plain code
         if highlighted_lines and i < len(highlighted_lines):
             code_cell = highlighted_lines[i]
         else:
@@ -617,13 +428,12 @@ def render_source(text, filename, lang, tags_for_project, slug=''):
             code_cell, link_map, defs_on_line.get(lineno))
 
         parts.append(
-            f'<tr id="{anchor}">'
-            f'<td class="ln-col"><a href="#{anchor}">{lineno}</a></td>'
-            f'<td class="code-col">{code_cell}</td>'
-            f'</tr>\n'
+            f'<div class="line" id="{anchor}">'
+            f'<a class="ln" href="#{anchor}">{lineno}</a>'
+            f'<span class="code">{code_cell}</span></div>\n'
         )
 
-    parts.append('</table>\n')
+    parts.append('</div>\n')
     return ''.join(parts)
 
 
@@ -750,69 +560,6 @@ def find_references(symbol, refs_index):
 # Page generators
 # ---------------------------------------------------------------------------
 
-def gen_homepage(projects, site_dir):
-    """Generate /index.html listing all configured projects."""
-    rows = []
-    for proj in projects:
-        slug = proj['slug']
-        name = proj.get('name', slug)
-        desc = proj.get('description', '')
-        url  = proj.get('url', '')
-        branch = proj.get('branch', 'main')
-
-        # Load index metadata
-        meta_path = os.path.join(site_dir, '..', 'index', slug, 'meta.json')
-        meta = load_meta(os.path.realpath(meta_path)) if os.path.isfile(
-            os.path.realpath(meta_path)) else {}
-
-        indexed_at = meta.get('indexed_at')
-        if indexed_at:
-            dt = datetime.datetime.fromtimestamp(indexed_at, tz=datetime.timezone.utc)
-            indexed_str = dt.strftime('%Y-%m-%d %H:%M %Z')
-        else:
-            indexed_str = 'not indexed'
-
-        file_count = meta.get('file_count', 0)
-        sym_count  = meta.get('symbol_count', 0)
-        langs = proj.get('languages', '')
-
-        row = (
-            f'<div class="project-entry">\n'
-            f'<div class="project-name">'
-            f'<a href="/project/{html.escape(slug)}/">{html.escape(name)}</a>'
-            f'</div>\n'
-        )
-        if desc:
-            row += f'<div class="project-desc">{html.escape(desc)}</div>\n'
-        row += '<div class="project-meta">'
-        if langs:
-            row += f'<span>{html.escape(langs)}</span>'
-        row += f'<span>branch: {html.escape(branch)}</span>'
-        if meta:
-            row += f'<span>{file_count} files</span>'
-            if sym_count:
-                row += f'<span>{sym_count} symbols</span>'
-            row += f'<span>indexed: {indexed_str}</span>'
-        else:
-            row += '<span>not yet indexed</span>'
-        row += '</div>\n'
-        if url:
-            row += f'<div class="project-meta"><span>source: <a href="{html.escape(url)}">{html.escape(url)}</a></span></div>\n'
-        row += '</div>\n'
-        rows.append(row)
-
-    body = (
-        page_header('pub — source cross-reference')
-        + '<h1>pub</h1>\n'
-        + '<p>Source code cross-reference browser.</p>\n'
-        + '<div class="project-list">\n'
-        + ''.join(rows)
-        + '</div>\n'
-        + page_footer()
-    )
-    write_page(os.path.join(site_dir, 'index.html'), body)
-
-
 def gen_project_page(proj, index_dir, site_dir):
     """Generate /project/<slug>/index.html overview."""
     slug   = proj['slug']
@@ -840,23 +587,21 @@ def gen_project_page(proj, index_dir, site_dir):
     body = page_header(f'{name} — pub', bc)
     body += f'<h1>{html.escape(name)}</h1>\n'
     if desc:
-        body += f'<p>{html.escape(desc)}</p>\n'
-
-    body += '<table>\n'
+        body += f'<div class="muted">{html.escape(desc)}</div>\n'
+    body += '<div>\n'
     if url:
-        body += f'<tr><th>Repository</th><td><a href="{html.escape(url)}">{html.escape(url)}</a></td></tr>\n'
-    body += f'<tr><th>Branch</th><td>{html.escape(branch)}</td></tr>\n'
+        body += f'<div>repository: <a href="{html.escape(url)}">{html.escape(url)}</a></div>\n'
+    body += f'<div>branch: {html.escape(branch)}</div>\n'
     if langs:
-        body += f'<tr><th>Languages</th><td>{html.escape(langs)}</td></tr>\n'
-    body += f'<tr><th>Files</th><td>{file_count}</td></tr>\n'
+        body += f'<div>languages: {html.escape(langs)}</div>\n'
+    body += f'<div>files: {file_count}</div>\n'
     if sym_count:
-        body += f'<tr><th>Symbols</th><td>{sym_count}</td></tr>\n'
-    body += f'<tr><th>Indexed</th><td>{indexed_str}</td></tr>\n'
-    body += '</table>\n'
+        body += f'<div>symbols: {sym_count}</div>\n'
+    body += f'<div>indexed: {indexed_str}</div>\n'
+    body += '</div>\n'
     body += (
-        f'<p><a href="/project/{html.escape(slug)}/tree/">[browse source]</a>'
-        f' &nbsp; <a href="/project/{html.escape(slug)}/search/">[search]</a>'
-        '</p>\n'
+        f'<div><a href="/project/{html.escape(slug)}/tree/">[browse source]</a> '
+        f'<a href="/project/{html.escape(slug)}/symbols/">[symbols]</a></div>\n'
     )
     body += page_footer()
 
@@ -912,39 +657,26 @@ def _gen_one_tree_page(proj, tree, dirkey, site_dir):
     body = page_header(title, bc_parts)
     body += f'<h1>{"/" if not dirkey else html.escape(dirkey) + "/"}</h1>\n'
 
-    body += '<table class="dir-table">\n'
-    body += '<tr><th class="dir-icon"></th><th>name</th><th class="dir-size">size</th><th class="dir-lang">lang</th></tr>\n'
+    body += '<ul class="listing">\n'
 
     # Parent link
     if parent_url:
-        body += (
-            f'<tr><td class="dir-icon">d</td>'
-            f'<td class="dir-name"><a href="{parent_url}">..</a></td>'
-            f'<td class="dir-size"></td><td class="dir-lang"></td></tr>\n'
-        )
+        body += f'<li>d <a href="{parent_url}">../</a></li>\n'
 
     # Subdirectories
     for d in dirs:
         sub = f'{dirkey}/{d}' if dirkey else d
         href = f'/project/{slug}/tree/{url_path(sub)}/'
-        body += (
-            f'<tr><td class="dir-icon">d</td>'
-            f'<td class="dir-name"><a href="{href}">{html.escape(d)}/</a></td>'
-            f'<td class="dir-size"></td><td class="dir-lang"></td></tr>\n'
-        )
+        body += f'<li>d <a href="{href}">{html.escape(d)}/</a></li>\n'
 
     # Files
     for fname, size, lang in files:
         sub = f'{dirkey}/{fname}' if dirkey else fname
         href = f'/project/{slug}/source/{url_path(sub)}'
-        body += (
-            f'<tr><td class="dir-icon">f</td>'
-            f'<td class="dir-name"><a href="{href}">{html.escape(fname)}</a></td>'
-            f'<td class="dir-size">{fmt_size(size)}</td>'
-            f'<td class="dir-lang">{html.escape(lang or "")}</td></tr>\n'
-        )
+        extra = f' <span class="muted">{fmt_size(size)} {html.escape(lang or "")}</span>' if lang else f' <span class="muted">{fmt_size(size)}</span>'
+        body += f'<li>f <a href="{href}">{html.escape(fname)}</a>{extra}</li>\n'
 
-    body += '</table>\n'
+    body += '</ul>\n'
     body += page_footer()
 
     # Write page
@@ -964,7 +696,6 @@ def gen_sources(proj, repo_dir, index_dir, site_dir):
     tags_all   = load_tags(os.path.join(index_dir, 'tags.tsv'))
 
     repo_real = os.path.realpath(repo_dir)
-    content_rows = []
 
     total = len(files_list)
     for idx, (raw_rel, size, lang) in enumerate(files_list):
@@ -986,16 +717,6 @@ def gen_sources(proj, repo_dir, index_dir, site_dir):
                 text = fh.read()
         except OSError:
             continue
-
-        # Collect the content-search index during this single file read so we
-        # never re-parse source files just to build search data.
-        for lineno, line in enumerate(text.splitlines(), start=1):
-            if line.strip():
-                content_rows.append({
-                    'f': relpath,
-                    'l': lineno,
-                    't': line.strip()[:200],
-                })
 
         # Breadcrumb
         path_parts = relpath.split('/')
@@ -1023,14 +744,6 @@ def gen_sources(proj, repo_dir, index_dir, site_dir):
 
         out_path = os.path.join(site_dir, 'project', slug, 'source', relpath)
         write_page(out_path, body)
-
-    # Precomputed full-text content index for client-side search.
-    search_dir = os.path.join(site_dir, 'project', slug, 'search')
-    os.makedirs(search_dir, exist_ok=True)
-    content_path = os.path.join(search_dir, 'content.json')
-    with open(content_path, 'w', encoding='utf-8') as fh:
-        json.dump(content_rows, fh, separators=(',', ':'), ensure_ascii=False)
-        fh.write('\n')
 
 
 def render_definition_entries(slug, defs, kind_filter='all'):
@@ -1192,8 +905,8 @@ def gen_reference_pages(proj, index_dir, site_dir):
             f'<span class="sym-kind">references</span></div>\n'
         )
         body += (
-            f'<p><a href="{html.escape(symbol_href(slug, sym))}">'
-            f'← back to {html.escape(sym)} symbol page</a></p>\n'
+            f'<div><a href="{html.escape(symbol_href(slug, sym))}">'
+            f'&larr; back to {html.escape(sym)} symbol page</a></div>\n'
         )
 
         body += '<div class="sym-section"><h3>Definition</h3>\n'
@@ -1226,258 +939,6 @@ def gen_reference_pages(proj, index_dir, site_dir):
         write_page(out_path, body)
 
 
-def gen_search_index(proj, repo_dir, index_dir, site_dir):
-    """
-    Generate static search index as JSON.
-    /project/<slug>/search/index.json -- array of {sym, kind, file, line}
-    Also generate a simple search page.
-    """
-    slug = proj['slug']
-    name = proj.get('name', slug)
-
-    tags_all   = load_tags(os.path.join(index_dir, 'tags.tsv'))
-    files_list = load_files(os.path.join(index_dir, 'files.tsv'))
-
-    # Symbol search index
-    sym_index = []
-    for sym, defs in sorted(tags_all.items()):
-        for d in defs:
-            sym_index.append({
-                's': sym,
-                'k': d.get('kind', ''),
-                'f': d.get('file', ''),
-                'l': d.get('line', 0),
-            })
-
-    index_path = os.path.join(site_dir, 'project', slug, 'search', 'symbols.json')
-    os.makedirs(os.path.dirname(index_path), exist_ok=True)
-    with open(index_path, 'w') as fh:
-        json.dump(sym_index, fh, separators=(',', ':'))
-        fh.write('\n')
-
-    # File list for file search
-    file_index = [{'f': f, 'l': lang or ''} for f, _, lang in files_list]
-    file_index_path = os.path.join(site_dir, 'project', slug, 'search', 'files.json')
-    with open(file_index_path, 'w') as fh:
-        json.dump(file_index, fh, separators=(',', ':'))
-        fh.write('\n')
-
-    # Reference counts for reference search (from the precomputed xref index)
-    refs_index = load_reference_index(index_dir, tags_all)
-    ref_counts = []
-    for sym in sorted(set(tags_all.keys()) | set(refs_index.keys())):
-        count = len(refs_index.get(sym, []))
-        if count:
-            ref_counts.append({'s': sym, 'n': count})
-    refs_index_path = os.path.join(site_dir, 'project', slug, 'search', 'refs.json')
-    with open(refs_index_path, 'w') as fh:
-        json.dump(ref_counts, fh, separators=(',', ':'))
-        fh.write('\n')
-
-    # Search page (with inline JS for client-side search)
-    gen_search_page(proj, site_dir)
-
-
-def gen_search_page(proj, site_dir):
-    slug = proj['slug']
-    name = proj.get('name', slug)
-
-    bc = [('pub', '/'), (name, f'/project/{slug}/'), ('search', None)]
-    title = f'search — {name} — pub'
-
-    # Minimal JS search over the JSON index
-    search_js = """\
-(function() {
-  var symData = null;
-  var fileData = null;
-  var refData = null;
-  var contentData = null;
-
-  function esc(s) {
-    return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
-  }
-
-  function safeSym(s) { return String(s).replace(/[^A-Za-z0-9_]/g, '_'); }
-
-  function srcHref(slug, f, l) {
-    var p = String(f).split('/').map(encodeURIComponent).join('/');
-    return '/project/' + slug + '/source/' + p + (l ? '#L' + l : '');
-  }
-  function symHref(slug, s) { return '/project/' + slug + '/symbol/' + safeSym(s) + '.html'; }
-  function refsHref(slug, s) { return '/project/' + slug + '/references/' + safeSym(s) + '.html'; }
-
-  function loadJSON(url, cb) {
-    var xhr = new XMLHttpRequest();
-    xhr.open('GET', url);
-    xhr.onload = function() { if (xhr.status === 200) cb(JSON.parse(xhr.responseText)); };
-    xhr.onerror = function() { cb(null); };
-    xhr.send();
-  }
-
-  function run() {
-    var form = document.getElementById('search-form');
-    var qInput = document.getElementById('q');
-    var typeSelect = document.getElementById('type');
-    var results = document.getElementById('results');
-
-    // Pre-fill from URL
-    var params = new URLSearchParams(window.location.search);
-    var q = params.get('q') || '';
-    var type = params.get('type') || 'sym';
-    qInput.value = q;
-    typeSelect.value = type;
-
-    if (q) doSearch(q, type, results);
-
-    form.addEventListener('submit', function(e) {
-      e.preventDefault();
-      var q2 = qInput.value.trim();
-      var t2 = typeSelect.value;
-      window.history.replaceState(null, '', '?q=' + encodeURIComponent(q2) + '&type=' + t2);
-      doSearch(q2, t2, results);
-    });
-  }
-
-  function doSearch(q, type, results) {
-    if (!q) { results.innerHTML = ''; return; }
-    results.innerHTML = '<p>searching...</p>';
-
-    var slug = location.pathname.split('/')[2];
-
-    if (type === 'file') {
-      if (fileData) { showFileResults(q, fileData, results, slug); return; }
-      loadJSON('/project/' + slug + '/search/files.json', function(d) {
-        fileData = d || [];
-        showFileResults(q, fileData, results, slug);
-      });
-    } else if (type === 'refs') {
-      if (refData) { showRefResults(q, refData, results, slug); return; }
-      loadJSON('/project/' + slug + '/search/refs.json', function(d) {
-        refData = d || [];
-        showRefResults(q, refData, results, slug);
-      });
-    } else if (type === 'content') {
-      if (contentData) { showContentResults(q, contentData, results, slug); return; }
-      loadJSON('/project/' + slug + '/search/content.json', function(d) {
-        contentData = d || [];
-        showContentResults(q, contentData, results, slug);
-      });
-    } else {
-      if (symData) { showSymResults(q, type, symData, results, slug); return; }
-      loadJSON('/project/' + slug + '/search/symbols.json', function(d) {
-        symData = d || [];
-        showSymResults(q, type, symData, results, slug);
-      });
-    }
-  }
-
-  function showSymResults(q, type, data, results, slug) {
-    var lq = q.toLowerCase();
-    var out = [];
-    for (var i = 0; i < data.length && out.length < 200; i++) {
-      var e = data[i];
-      var match = false;
-      if (type === 'exact') match = (e.s === q);
-      else if (type === 'prefix') match = e.s.toLowerCase().indexOf(lq) === 0;
-      else match = e.s.toLowerCase().indexOf(lq) >= 0;
-      if (!match) continue;
-      var href = srcHref(slug, e.f, e.l);
-      out.push('<div class="search-result">'
-        + '<span class="loc"><a href="' + esc(href) + '">'
-        + esc(e.f) + ':' + e.l + '</a></span>'
-        + ' &nbsp; <a href="' + esc(symHref(slug, e.s)) + '">' + esc(e.s) + '</a>'
-        + (e.k ? ' <span class="dir-lang">' + esc(e.k) + '</span>' : '')
-        + ' &nbsp; <a class="search-refs" href="' + esc(refsHref(slug, e.s)) + '">refs</a>'
-        + '</div>');
-    }
-    if (!out.length) results.innerHTML = '<p>no results</p>';
-    else results.innerHTML = '<p>' + out.length + ' result(s)</p>' + out.join('');
-  }
-
-  function showRefResults(q, data, results, slug) {
-    var lq = q.toLowerCase();
-    var out = [];
-    for (var i = 0; i < data.length && out.length < 200; i++) {
-      var e = data[i];
-      if (e.s.toLowerCase().indexOf(lq) < 0) continue;
-      out.push('<div class="search-result">'
-        + '<a href="' + esc(refsHref(slug, e.s)) + '">' + esc(e.s) + '</a>'
-        + ' <span class="dir-lang">' + e.n + ' reference' + (e.n === 1 ? '' : 's') + '</span>'
-        + ' &nbsp; <a class="loc" href="' + esc(symHref(slug, e.s)) + '">symbol page</a>'
-        + '</div>');
-    }
-    if (!out.length) results.innerHTML = '<p>no results</p>';
-    else results.innerHTML = '<p>' + out.length + ' result(s)</p>' + out.join('');
-  }
-
-  function showContentResults(q, data, results, slug) {
-    var lq = q.toLowerCase();
-    var out = [];
-    for (var i = 0; i < data.length && out.length < 200; i++) {
-      var e = data[i];
-      if (String(e.t).toLowerCase().indexOf(lq) < 0) continue;
-      var href = srcHref(slug, e.f, e.l);
-      out.push('<div class="search-result">'
-        + '<span class="loc"><a href="' + esc(href) + '">'
-        + esc(e.f) + ':' + e.l + '</a></span>'
-        + '<div class="search-excerpt">' + esc(e.t) + '</div>'
-        + '</div>');
-    }
-    if (!out.length) results.innerHTML = '<p>no results</p>';
-    else results.innerHTML = '<p>' + out.length + ' result(s)</p>' + out.join('');
-  }
-
-  function showFileResults(q, data, results, slug) {
-    var lq = q.toLowerCase();
-    var out = [];
-    for (var i = 0; i < data.length && out.length < 200; i++) {
-      var e = data[i];
-      if (e.f.toLowerCase().indexOf(lq) < 0) continue;
-      var href = srcHref(slug, e.f, 0);
-      out.push('<div class="search-result">'
-        + '<a href="' + esc(href) + '" class="loc">' + esc(e.f) + '</a>'
-        + (e.l ? ' <span class="dir-lang">' + esc(e.l) + '</span>' : '')
-        + '</div>');
-    }
-    if (!out.length) results.innerHTML = '<p>no results</p>';
-    else results.innerHTML = '<p>' + out.length + ' result(s)</p>' + out.join('');
-  }
-
-  document.addEventListener('DOMContentLoaded', run);
-})();
-"""
-
-    body = page_header(title, bc)
-    body += f'<h1>Search — {html.escape(name)}</h1>\n'
-    body += (
-        '<form class="search-form" id="search-form" method="get" action="">\n'
-        '<input type="text" id="q" name="q" placeholder="symbol, file, references, or source text" autocomplete="off" autofocus>\n'
-        '<select id="type" name="type">\n'
-        '<option value="sym">symbol (contains)</option>\n'
-        '<option value="prefix">symbol (prefix)</option>\n'
-        '<option value="exact">symbol (exact)</option>\n'
-        '<option value="refs">references to symbol</option>\n'
-        '<option value="file">filename</option>\n'
-        '<option value="content">source content</option>\n'
-        '</select>\n'
-        '<input type="submit" value="search">\n'
-        '</form>\n'
-        '<div id="results"></div>\n'
-        f'<script>\n{search_js}</script>\n'
-    )
-    body += (
-        '<noscript>\n'
-        '<p>JavaScript powers interactive search. Without it, use the '
-        f'<a href="/project/{html.escape(slug)}/symbols/">full symbol index</a> '
-        'and each symbol\'s references page.</p>\n'
-        '</noscript>\n'
-    )
-    body += page_footer()
-
-    out_path = os.path.join(site_dir, 'project', slug, 'search', 'index.html')
-    write_page(out_path, body)
-
-
 def gen_symbol_index(proj, index_dir, site_dir):
     """Generate a plain symbol listing page (no-JS fallback)."""
     slug = proj['slug']
@@ -1491,35 +952,28 @@ def gen_symbol_index(proj, index_dir, site_dir):
 
     body = page_header(title, bc)
     body += f'<h1>Symbols — {html.escape(name)}</h1>\n'
-    body += f'<p>{len(tags_all)} symbols</p>\n'
-    body += '<table>\n<tr><th>symbol</th><th>kind</th><th>definition</th><th>references</th></tr>\n'
+    body += f'<div>{len(tags_all)} symbols</div>\n'
+    body += '<ul class="listing">\n'
 
     for sym in sorted(tags_all.keys()):
         defs = tags_all[sym]
         sym_href = symbol_href(slug, sym)
         ref_count = len(refs_index.get(sym, []))
         ref_href = references_href(slug, sym)
-        # One row per definition location; the references column is repeated
-        # but stays simple for the no-JS table.
         for d in defs:
             filepath = d.get('file', '')
             lineno   = d.get('line', 0)
             kind     = d.get('kind', '')
             src_href = source_href(slug, filepath, lineno)
-            ref_cell = (
-                f'<a href="{html.escape(ref_href)}">{ref_count}</a>'
-                if ref_count else '0'
-            )
+            ref_link = f' <a href="{html.escape(ref_href)}">{ref_count} refs</a>' if ref_count else ''
             body += (
-                f'<tr>'
-                f'<td><a href="{html.escape(sym_href)}">{html.escape(sym)}</a></td>'
-                f'<td>{html.escape(kind)}</td>'
-                f'<td><a href="{html.escape(src_href)}">{html.escape(filepath)}:{lineno}</a></td>'
-                f'<td>{ref_cell}</td>'
-                f'</tr>\n'
+                f'<li><a href="{html.escape(sym_href)}">{html.escape(sym)}</a> '
+                f'<span class="muted">{html.escape(kind)} '
+                f'<a href="{html.escape(src_href)}">{html.escape(filepath)}:{lineno}</a></span>'
+                f'{ref_link}</li>\n'
             )
 
-    body += '</table>\n'
+    body += '</ul>\n'
     body += page_footer()
 
     out_path = os.path.join(site_dir, 'project', slug, 'symbols', 'index.html')
@@ -1606,9 +1060,6 @@ def main():
         print('  symbols', file=sys.stderr)
         gen_symbols(proj, index_dir, site_dir)
 
-        print('  search index', file=sys.stderr)
-        gen_search_index(proj, repo_dir, index_dir, site_dir)
-
     print('done.', file=sys.stderr)
 
 
@@ -1637,33 +1088,30 @@ def gen_homepage_with_datadir(projects, site_dir, data_dir):
 
         row = (
             f'<div class="project-entry">\n'
-            f'<div class="project-name">'
             f'<a href="/project/{html.escape(slug)}/">{html.escape(name)}</a>'
-            f'</div>\n'
+            f' <span class="muted">'
         )
         if desc:
-            row += f'<div class="project-desc">{html.escape(desc)}</div>\n'
-        row += '<div class="project-meta">'
+            row += f'{html.escape(desc)} '
         if langs:
-            row += f'<span>{html.escape(langs)}</span>'
-        row += f'<span>branch: {html.escape(branch)}</span>'
+            row += f'{html.escape(langs)} '
+        row += f'branch: {html.escape(branch)} '
         if meta:
-            row += f'<span>{file_count} files</span>'
+            row += f'{file_count} files '
             if sym_count:
-                row += f'<span>{sym_count} symbols</span>'
-            row += f'<span>indexed: {indexed_str}</span>'
+                row += f'{sym_count} symbols '
+            row += f'indexed: {indexed_str}'
         else:
-            row += '<span>not yet indexed</span>'
-        row += '</div>\n'
+            row += 'not yet indexed'
+        row += '</span>\n'
         if url:
-            row += f'<div class="project-meta"><span>source: <a href="{html.escape(url)}">{html.escape(url)}</a></span></div>\n'
+            row += f'<div class="muted">source: <a href="{html.escape(url)}">{html.escape(url)}</a></div>\n'
         row += '</div>\n'
         rows.append(row)
 
     body = (
         page_header('pub — source cross-reference')
         + '<h1>pub</h1>\n'
-        + '<p>Source code cross-reference browser.</p>\n'
         + '<div class="project-list">\n'
         + ''.join(rows)
         + '</div>\n'

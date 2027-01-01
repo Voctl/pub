@@ -1,23 +1,23 @@
-PUB_DATA  ?= /srv/pub-data
-PUB_SITE  ?= /srv/pub
-PUB_CTAGS ?= ctags
+SHELL   ?= /bin/sh
+PUB_DATA ?= $(HOME)/.local/share/pub-data
+PUB_SITE ?= $(HOME)/.local/share/pub-site
 
-.PHONY: check index render deploy status
+.PHONY: check test build deploy status
 
 check:
-	sh -n scripts/pub
-	python3 -m py_compile scripts/pub-config scripts/pub-index scripts/pub-render
-	python3 -c "import pygments"
+	sh -n scripts/pub pub tests/run-tests
+	python3 -m py_compile scripts/pub.py
+	python3 scripts/pub.py --help >/dev/null
+	sh tests/run-tests
 
-index:
-	PUB_DATA="$(PUB_DATA)" PUB_SITE="$(PUB_SITE)" PUB_CTAGS="$(PUB_CTAGS)" ./scripts/pub update
-	PUB_DATA="$(PUB_DATA)" PUB_SITE="$(PUB_SITE)" PUB_CTAGS="$(PUB_CTAGS)" ./scripts/pub index
+test:
+	sh tests/run-tests
 
-render:
-	PUB_DATA="$(PUB_DATA)" PUB_SITE="$(PUB_SITE)" PUB_CTAGS="$(PUB_CTAGS)" ./scripts/pub render
+build:
+	PUB_DATA="$(PUB_DATA)" PUB_SITE="$(PUB_SITE)" ./scripts/pub build
 
 deploy:
-	PUB_DATA="$(PUB_DATA)" PUB_SITE="$(PUB_SITE)" PUB_CTAGS="$(PUB_CTAGS)" ./scripts/pub deploy
+	PUB_DATA="$(PUB_DATA)" PUB_SITE="$(PUB_SITE)" ./scripts/pub deploy
 
 status:
 	PUB_DATA="$(PUB_DATA)" PUB_SITE="$(PUB_SITE)" ./scripts/pub status

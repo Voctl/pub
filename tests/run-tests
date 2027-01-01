@@ -1,0 +1,918 @@
+#!/bin/sh
+# Deterministic, fixture-based tests for pub.
+set -u
+
+ROOT=$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd)
+PUB="$ROOT/scripts/pub"
+FIX="$ROOT/tests/fixtures/collection"
+
+PASS=0
+FAIL=0
+SKIP=0
+
+ok() {
+    PASS=$((PASS + 1))
+    printf 'ok - %s\n' "$1"
+}
+
+bad() {
+    FAIL=$((FAIL + 1))
+    printf 'FAIL - %s\n' "$1"
+    if [ -n "${2:-}" ]; then
+        printf '  %s\n' "$2"
+    fi
+}
+
+skip() {
+    SKIP=$((SKIP + 1))
+    printf 'SKIP - %s\n' "$1"
+}
+
+expect_ok() {
+    desc=$1
+    shift
+    if "$@" >"$TMP/out" 2>"$TMP/err"; then
+        ok "$desc"
+    else
+        bad "$desc" "command failed: $* ; stderr: $(tr '\n' ' ' <"$TMP/err")"
+    fi
+}
+
+expect_fail() {
+    desc=$1
+    shift
+    if "$@" >"$TMP/out" 2>"$TMP/err"; then
+        bad "$desc" "command unexpectedly succeeded: $*"
+    else
+        ok "$desc"
+    fi
+}
+
+expect_contains() {
+    desc=$1
+    file=$2
+    needle=$3
+    if grep -Fq -- "$needle" "$file"; then
+        ok "$desc"
+    else
+        bad "$desc" "missing '$needle' in $file"
+    fi
+}
+
+expect_not_contains() {
+    desc=$1
+    file=$2
+    needle=$3
+    if grep -Fq -- "$needle" "$file"; then
+        bad "$desc" "unexpected '$needle' in $file"
+    else
+        ok "$desc"
+    fi
+}
+
+expect_file() {
+    desc=$1
+    file=$2
+    if [ -f "$file" ]; then
+        ok "$desc"
+    else
+        bad "$desc" "missing file: $file"
+    fi
+}
+
+expect_no_file() {
+    desc=$1
+    file=$2
+    if [ ! -e "$file" ]; then
+        ok "$desc"
+    else
+        bad "$desc" "file should not exist: $file"
+    fi
+}
+
+check_cmd() {
+    desc=$1
+    shift
+    if "$@"; then
+        ok "$desc"
+    else
+        bad "$desc" "check command failed: $*"
+    fi
+}
+
+py_compress() {
+    fmt=$1
+    src=$2
+    dst=$3
+    python3 - "$fmt" "$src" "$dst" <<'PY'
+import bz2, gzip, io, lzma, sys
+fmt, src, dst = sys.argv[1:]
+with open(src, 'rb') as fh:
+    data = fh.read()
+if fmt == 'gz':
+    buf = io.BytesIO()
+    with gzip.GzipFile(filename='', mode='wb', fileobj=buf, mtime=0) as out:
+        out.write(data)
+    data = buf.getvalue()
+elif fmt == 'bz2':
+    data = bz2.compress(data)
+elif fmt == 'xz':
+    data = lzma.compress(data)
+else:
+    raise SystemExit('bad format')
+with open(dst, 'wb') as fh:
+    fh.write(data)
+PY
+}
+
+copy_fixture() {
+    dest=$1
+    mkdir -p "$dest"
+    cp -R "$FIX/." "$dest/"
+}
+
+TMP=$(mktemp -d "${TMPDIR:-/tmp}/pub-tests.XXXXXX")
+trap 'rm -rf "$TMP"' EXIT HUP INT TERM
+HOME="$TMP/home"
+mkdir -p "$HOME"
+export HOME
+unset PUB_DATA PUB_SITE PUB_CONFIG MANDOC
+
+if ! command -v python3 >/dev/null 2>&1; then
+    echo "python3 is required" >&2
+    exit 1
+fi
+if ! command -v mandoc >/dev/null 2>&1; then
+    echo "mandoc is required" >&2
+    exit 1
+fi
+
+# ---------------------------------------------------------------------------
+# Static repository and CLI surface
+# ---------------------------------------------------------------------------
+
+for f in README.md Makefile nginx/pub.conf www/404.html www/50x.html \
+         scripts/pub scripts/pub.py pub tests/run-tests \
+         docs/architecture.md docs/install.md docs/collections.md \
+         docs/writing-manpages.md docs/hosting.md docs/security.md; do
+    expect_file "repository file exists: $f" "$ROOT/$f"
+done
+for f in scripts/pub-index scripts/pub-render scripts/pub-config; do
+    expect_no_file "old implementation removed: $f" "$ROOT/$f"
+done
+check_cmd "shell syntax: scripts/pub" sh -n "$ROOT/scripts/pub"
+check_cmd "shell syntax: root launcher" sh -n "$ROOT/pub"
+check_cmd "shell syntax: tests" sh -n "$ROOT/tests/run-tests"
+check_cmd "python compile: script" python3 -m py_compile "$ROOT/scripts/pub.py"
+expect_ok "CLI help exits zero" "$PUB" help
+expect_fail "CLI with no command exits nonzero" "$PUB"
+expect_fail "CLI unknown command exits nonzero" "$PUB" not-a-command
+expect_fail "import missing directory fails" "$PUB" import "$TMP/does-not-exist"
+expect_fail "import file instead of directory fails" "$PUB" import "$ROOT/README.md"
+expect_fail "remove unknown collection fails" env PUB_DATA="$TMP/none/data" PUB_SITE="$TMP/none/site" "$PUB" remove missing
+expect_fail "remove invalid slug fails" env PUB_DATA="$TMP/none/data" PUB_SITE="$TMP/none/site" "$PUB" remove '../escape'
+
+# Root launcher works and environment defaults are isolated under HOME.
+BASEHOME="$TMP/home-defaults"
+mkdir -p "$BASEHOME"
+env -u PUB_DATA -u PUB_SITE HOME="$BASEHOME" "$ROOT/pub" status >"$TMP/out" 2>"$TMP/err" || true
+expect_contains "default PUB_DATA uses HOME/.local/share/pub-data" "$TMP/out" "$BASEHOME/.local/share/pub-data"
+expect_contains "default PUB_SITE uses HOME/.local/share/pub-site" "$TMP/out" "$BASEHOME/.local/share/pub-site"
+env HOME="$BASEHOME" "$ROOT/pub" list >"$TMP/out" 2>"$TMP/err"
+expect_contains "empty list reports no collections" "$TMP/out" "no collections"
+
+# ---------------------------------------------------------------------------
+# Basic import, compressed formats, metadata, build, search, and navigation
+# ---------------------------------------------------------------------------
+
+B="$TMP/basic"
+mkdir -p "$B/src"
+copy_fixture "$B/src"
+cat >"$B/src/man2/poll.2" <<'EOF'
+.Dd January 1, 2027
+.Dt POLL 2
+.Os TestOS 1.0
+.Sh NAME
+.Nm poll
+.Nd wait for events on a descriptor
+.Sh SYNOPSIS
+.In poll.h
+.Ft int
+.Fn poll "struct pollfd *fds" "nfds_t nfds" "int timeout"
+.Sh DESCRIPTION
+The
+.Fn poll
+system call waits for events.  See
+.Xr read 2 .
+EOF
+py_compress gz "$B/src/man2/poll.2" "$B/src/man2/poll.2.gz"
+rm "$B/src/man2/poll.2"
+cat >"$B/src/man3/strlen.3" <<'EOF'
+.Dd January 1, 2027
+.Dt STRLEN 3
+.Os TestOS 1.0
+.Sh NAME
+.Nm strlen
+.Nd string length
+.Sh SYNOPSIS
+.In string.h
+.Ft size_t
+.Fn strlen "const char *s"
+.Sh DESCRIPTION
+The
+.Fn strlen
+function returns the length of a string.
+EOF
+py_compress bz2 "$B/src/man3/strlen.3" "$B/src/man3/strlen.3.bz2"
+rm "$B/src/man3/strlen.3"
+cat >"$B/src/man3/strchr.3" <<'EOF'
+.Dd January 1, 2027
+.Dt STRCHR 3
+.Os TestOS 1.0
+.Sh NAME
+.Nm strchr
+.Nd locate character in string
+.Sh SYNOPSIS
+.In string.h
+.Ft char *
+.Fn strchr "const char *s" "int c"
+.Sh DESCRIPTION
+The
+.Fn strchr
+function locates a character in a string.
+EOF
+py_compress xz "$B/src/man3/strchr.3" "$B/src/man3/strchr.3.xz"
+rm "$B/src/man3/strchr.3"
+
+# Keep a copy to verify the importer never edits source files.
+cp -R "$B/src" "$B/src-before"
+
+export PUB_DATA="$B/data"
+export PUB_SITE="$B/site"
+expect_ok "import fixture collection with compressed pages" \
+    "$PUB" import "$B/src" --name base --title "Base Manuals"
+expect_file "config created in data directory" "$PUB_DATA/config.json"
+expect_file "manifest created for collection" "$PUB_DATA/collections/base/manifest.json"
+expect_file "decoded managed source created" "$PUB_DATA/pages/base/memcpy.3"
+expect_file "compressed source decoded into managed copy" "$PUB_DATA/pages/base/poll.2"
+check_cmd "import does not modify original sources" diff -r "$B/src" "$B/src-before"
+expect_contains "list shows collection and page count" "$TMP/out" "base"
+if "$PUB" list >"$TMP/out" 2>"$TMP/err" && grep -Eq 'base +11 pages' "$TMP/out"; then
+    ok "list reports 11 imported pages"
+else
+    bad "list reports 11 imported pages" "$(cat "$TMP/out")"
+fi
+check_cmd "archive check passes clean collection" "$PUB" check
+
+"$PUB" build >"$TMP/out" 2>"$TMP/err"
+if [ $? -eq 0 ]; then
+    ok "build succeeds"
+else
+    bad "build succeeds" "$(cat "$TMP/err")"
+fi
+for p in index.html sections/index.html section/2/index.html section/3/index.html \
+         section/3p/index.html section/3type/index.html section/3const/index.html \
+         section/3head/index.html man/memcpy.3/index.html man/read.2/index.html \
+         man/read.3/index.html man/printf.3/index.html man/fprintf.3/index.html \
+         man/stdio.h.3head/index.html man/poll.2/index.html \
+         man/strlen.3/index.html man/strchr.3/index.html \
+         search/index.html search/search.js search/index.json \
+         static/pub.css 404.html 50x.html; do
+    expect_file "built route/file exists: $p" "$PUB_SITE/$p"
+done
+expect_no_file "built site has no internal config" "$PUB_SITE/config.json"
+expect_no_file "built site has no internal metadata directory" "$PUB_SITE/metadata"
+expect_no_file "built site has no managed sources directory" "$PUB_SITE/pages"
+expect_file "internal metadata index exists outside site" "$PUB_DATA/metadata/index.json"
+
+# Basic site content and metadata.
+expect_contains "memcpy page has canonical heading" "$PUB_SITE/man/memcpy.3/index.html" '<h1>memcpy(3)</h1>'
+expect_contains "memcpy metadata description tag" "$PUB_SITE/man/memcpy.3/index.html" '<meta name="description" content="copy bytes between memory areas">'
+expect_contains "memcpy metadata name tag" "$PUB_SITE/man/memcpy.3/index.html" '<meta name="pub:name" content="memcpy">'
+expect_contains "memcpy metadata section tag" "$PUB_SITE/man/memcpy.3/index.html" '<meta name="pub:section" content="3">'
+expect_contains "memcpy metadata description tag" "$PUB_SITE/man/memcpy.3/index.html" '<meta name="pub:description" content="copy bytes between memory areas">'
+expect_contains "memcpy metadata collection tag" "$PUB_SITE/man/memcpy.3/index.html" '<meta name="pub:collection" content="Base Manuals">'
+expect_contains "memcpy metadata original filename tag" "$PUB_SITE/man/memcpy.3/index.html" '<meta name="pub:original-filename" content="memcpy.3">'
+expect_contains "memcpy metadata date tag" "$PUB_SITE/man/memcpy.3/index.html" '<meta name="pub:date" content="January 1, 2027">'
+expect_contains "memcpy canonical link" "$PUB_SITE/man/memcpy.3/index.html" '<link rel="canonical" href="/man/memcpy.3/">'
+expect_contains "visible section metadata" "$PUB_SITE/man/memcpy.3/index.html" '<span>section: 3</span>'
+expect_contains "visible collection metadata" "$PUB_SITE/man/memcpy.3/index.html" '<span>collection: Base Manuals</span>'
+expect_contains "visible source metadata" "$PUB_SITE/man/memcpy.3/index.html" '<span>source: man3/memcpy.3</span>'
+expect_contains "visible original file metadata" "$PUB_SITE/man/memcpy.3/index.html" '<span>file: memcpy.3</span>'
+expect_contains "visible date metadata" "$PUB_SITE/man/memcpy.3/index.html" '<span>date: January 1, 2027</span>'
+expect_contains "mdoc headings preserved" "$PUB_SITE/man/memcpy.3/index.html" 'class="Sh"'
+expect_contains "mdoc synopsis header preserved" "$PUB_SITE/man/memcpy.3/index.html" 'class="In"'
+expect_contains "mdoc synopsis header value preserved" "$PUB_SITE/man/memcpy.3/index.html" 'string.h'
+expect_contains "mdoc prototype function preserved" "$PUB_SITE/man/memcpy.3/index.html" 'class="Fn"'
+expect_contains "mdoc return type preserved" "$PUB_SITE/man/memcpy.3/index.html" 'class="Ft"'
+expect_contains "mdoc type macro preserved" "$PUB_SITE/man/memcpy.3/index.html" 'class="Vt"'
+expect_contains "mdoc constant macro preserved" "$PUB_SITE/man/memcpy.3/index.html" 'class="Dv"'
+expect_contains "mdoc example block preserved" "$PUB_SITE/man/memcpy.3/index.html" 'memcpy(dst, src, len);'
+expect_contains "mdoc list preserved" "$PUB_SITE/man/memcpy.3/index.html" 'class="Bl-tag"'
+expect_contains "mdoc table/list preserved" "$PUB_SITE/man/memcpy.3/index.html" 'class="Bl-column"'
+expect_contains "mdoc author metadata preserved" "$PUB_SITE/man/memcpy.3/index.html" 'Test Author'
+expect_contains "mdoc copyright/history section preserved" "$PUB_SITE/man/memcpy.3/index.html" 'HISTORY'
+expect_contains "mdoc OS metadata preserved" "$PUB_SITE/man/memcpy.3/index.html" 'TestOS 1.0'
+expect_contains "mdoc date footer preserved" "$PUB_SITE/man/memcpy.3/index.html" 'January 1, 2027'
+expect_contains "man page rendered title" "$PUB_SITE/man/printf.3/index.html" '<h1>printf(3)</h1>'
+expect_contains "man page synopsis pre block preserved" "$PUB_SITE/man/printf.3/index.html" '<pre>'
+expect_contains "man page description preserved" "$PUB_SITE/man/printf.3/index.html" 'formatted output conversion'
+expect_contains "compressed gzip page rendered" "$PUB_SITE/man/poll.2/index.html" 'wait for events on a descriptor'
+expect_contains "compressed bzip2 page rendered" "$PUB_SITE/man/strlen.3/index.html" 'string length'
+expect_contains "compressed xz page rendered" "$PUB_SITE/man/strchr.3/index.html" 'locate character in string'
+
+# Same name in different sections remains distinct.
+expect_contains "read(2) description present" "$PUB_SITE/man/read.2/index.html" 'read from a file descriptor'
+expect_contains "read(3) description present" "$PUB_SITE/man/read.3/index.html" 'read bytes from a stream'
+if cmp -s "$PUB_SITE/man/read.2/index.html" "$PUB_SITE/man/read.3/index.html"; then
+    bad "read(2) and read(3) routes are distinct pages"
+else
+    ok "read(2) and read(3) routes are distinct pages"
+fi
+
+# Local Xr links versus missing targets, including traditional man references.
+expect_contains "resolvable mdoc Xr becomes local link" "$PUB_SITE/man/memcpy.3/index.html" '<a class="Xr" href="/man/read.2/">read(2)</a>'
+expect_contains "Xr to alias target resolves to canonical page" "$PUB_SITE/man/memcpy.3/index.html" '<a class="Xr" href="/man/printf.3/">fprintf(3)</a>'
+expect_contains "missing mdoc Xr stays plain span" "$PUB_SITE/man/memcpy.3/index.html" '<span class="Xr">free(3)</span>'
+expect_contains "missing mdoc Xr section stays plain span" "$PUB_SITE/man/memcpy.3/index.html" '<span class="Xr">missing(9)</span>'
+expect_not_contains "missing Xr has no fake link" "$PUB_SITE/man/memcpy.3/index.html" 'href="/man/free.3/"'
+expect_contains "man bold reference resolves locally" "$PUB_SITE/man/printf.3/index.html" '<a class="Xr" href="/man/memcpy.3/"><b>memcpy</b>(3)</a>'
+expect_contains "missing man bold reference stays text" "$PUB_SITE/man/printf.3/index.html" '<span class="Xr"><b>missing</b>(3)</span>'
+expect_contains "same-name cross-section Xr links" "$PUB_SITE/man/read.2/index.html" 'href="/man/read.3/"'
+expect_contains "reverse same-name cross-section Xr links" "$PUB_SITE/man/read.3/index.html" 'href="/man/read.2/"'
+expect_contains "alias route has canonical primary link" "$PUB_SITE/man/fprintf.3/index.html" '<link rel="canonical" href="/man/printf.3/">'
+expect_contains "alias route has meta refresh" "$PUB_SITE/man/fprintf.3/index.html" 'http-equiv="refresh"'
+expect_contains "alias route explains target" "$PUB_SITE/man/fprintf.3/index.html" 'Alias for'
+
+# Related and prev/next navigation.
+python3 - "$PUB_SITE" "$B/data/metadata/index.json" <<'PY'
+import json, pathlib, re, sys
+site = pathlib.Path(sys.argv[1])
+meta = pathlib.Path(sys.argv[2])
+html = (site / 'man/memcpy.3/index.html').read_text(encoding='utf-8')
+related = html.split('Related pages', 1)
+assert len(related) == 2, 'related pages block missing'
+assert '/man/read.2/' in related[1] and '/man/printf.3/' in related[1]
+assert '/man/free.3/' not in related[1]
+assert '/man/missing.9/' not in related[1]
+# Section ordering and prev/next chain.
+for page, prev_text, next_text in [
+    ('memcpy.3', 'no previous page', 'printf(3)'),
+    ('printf.3', 'memcpy(3)', 'read(3)'),
+    ('read.3', 'printf(3)', 'strchr(3)'),
+    ('strchr.3', 'read(3)', 'strlen(3)'),
+    ('strlen.3', 'strchr(3)', 'no next page'),
+]:
+    txt = (site / f'man/{page}/index.html').read_text(encoding='utf-8')
+    assert prev_text in txt, (page, prev_text)
+    assert next_text in txt, (page, next_text)
+section3 = (site / 'section/3/index.html').read_text(encoding='utf-8')
+order = re.findall(r'<a href="/man/([^/]+)/">', section3)
+expected = ['memcpy.3', 'printf.3', 'read.3', 'strchr.3', 'strlen.3']
+assert order == expected, (order, expected)
+md = json.loads(meta.read_text(encoding='utf-8'))
+pages = {(p['name'], p['section']): p for p in md['pages']}
+mp = pages[('memcpy', '3')]
+assert mp['title'] == 'MEMCPY(3)'
+assert mp['description'] == 'copy bytes between memory areas'
+assert mp['collection'] == 'base'
+assert mp['source_file'] == 'memcpy.3'
+assert mp['date'] == 'January 1, 2027'
+assert mp['format'] == 'mdoc'
+assert 'string.h' in mp['headers'] and 'size_t' in mp['types'] and 'NULL' in mp['constants']
+assert 'memmove' in mp['aliases']
+assert pages[('poll', '2')]['compressed'] == 'gz'
+assert pages[('strlen', '3')]['compressed'] == 'bz2'
+assert pages[('strchr', '3')]['compressed'] == 'xz'
+assert pages[('printf', '3')]['format'] == 'man'
+assert pages[('read', '2')]['url'] == '/man/read.2/'
+assert pages[('read', '3')]['url'] == '/man/read.3/'
+assert pages[('poll', '2')]['prev'] is None
+assert pages[('poll', '2')]['next']['name'] == 'read'
+assert pages[('read', '2')]['prev']['name'] == 'poll'
+assert pages[('read', '2')]['next'] is None
+assert pages[('memcpy', '3')]['prev'] is None
+assert pages[('strlen', '3')]['next'] is None
+PY
+if [ $? -eq 0 ]; then
+    ok "metadata, related pages, and prev/next navigation are valid"
+else
+    bad "metadata, related pages, and prev/next navigation are valid"
+fi
+
+# All internal href/src links resolve to generated files.
+python3 - "$PUB_SITE" <<'PY'
+import html, pathlib, re, sys, urllib.parse
+site = pathlib.Path(sys.argv[1])
+errors = []
+for path in sorted(site.rglob('*.html')):
+    text = path.read_text(encoding='utf-8')
+    for attr, value in re.findall(r'(href|src)="([^"]*)"', text):
+        value = html.unescape(value)
+        if value.startswith(('http://', 'https://', 'mailto:', '#')):
+            if value.startswith(('http://', 'https://')):
+                errors.append(f'{path}: external {attr}={value}')
+            continue
+        if value.startswith('/'):
+            parsed = urllib.parse.urlsplit(value)
+            target = urllib.parse.unquote(parsed.path)
+            rel = target.lstrip('/')
+            if target.endswith('/'):
+                candidate = site / rel / 'index.html'
+            else:
+                candidate = site / rel
+                if candidate.is_dir():
+                    candidate = candidate / 'index.html'
+            if not candidate.is_file():
+                errors.append(f'{path}: unresolved {attr}={value} -> {candidate}')
+if errors:
+    print('\n'.join(errors[:20]))
+    raise SystemExit(1)
+PY
+if [ $? -eq 0 ]; then
+    ok "all local href/src links resolve and no external links exist"
+else
+    bad "all local href/src links resolve and no external links exist"
+fi
+
+# Search and whatis CLI behavior.
+expect_ok "whatis finds canonical page" "$PUB" whatis memcpy
+expect_contains "whatis output has canonical description" "$TMP/out" 'memcpy(3) - copy bytes between memory areas'
+expect_ok "whatis finds alias" "$PUB" whatis memmove
+expect_contains "whatis alias output" "$TMP/out" 'memmove(3) - copy bytes between memory areas'
+expect_ok "whatis case-insensitive and section-aware" "$PUB" whatis READ --section 2
+expect_contains "whatis section filter includes read(2)" "$TMP/out" 'read(2) - read from a file descriptor'
+expect_not_contains "whatis section filter excludes read(3)" "$TMP/out" 'read bytes from a stream'
+expect_ok "whatis finds man page alias" "$PUB" whatis fprintf --section 3
+expect_contains "whatis man alias description" "$TMP/out" 'formatted output conversion'
+expect_fail "whatis missing page exits nonzero" "$PUB" whatis definitely-not-a-page
+
+expect_ok "search matches description tokens" "$PUB" search copy bytes
+expect_contains "search description result" "$TMP/out" 'memcpy(3) - copy bytes between memory areas'
+expect_ok "search matches aliases" "$PUB" search memmove
+expect_contains "search alias result" "$TMP/out" 'memcpy(3)'
+expect_ok "search matches header" "$PUB" search string.h
+expect_contains "search header result memcpy" "$TMP/out" 'memcpy(3)'
+expect_contains "search header result strlen" "$TMP/out" 'strlen(3)'
+expect_ok "search matches type" "$PUB" search size_t
+expect_contains "search type result size_t page" "$TMP/out" 'size_t(3type)'
+expect_ok "search matches constant" "$PUB" search EINVAL
+expect_contains "search constant result" "$TMP/out" 'einval(3const)'
+expect_ok "search matches section filter" "$PUB" search --section 2 read
+expect_contains "search section filter includes read(2)" "$TMP/out" 'read(2)'
+expect_not_contains "search section filter excludes read(3)" "$TMP/out" 'read(3)'
+expect_fail "search no match exits nonzero" "$PUB" search no-such-term-xyz
+expect_fail "search blank query fails" "$PUB" search '   '
+
+# Website search page is local-only and its data carries searchable fields.
+python3 - "$PUB_SITE/search/index.json" "$PUB_SITE/search/search.js" "$PUB_SITE/search/index.html" "$PUB_SITE/static/pub.css" <<'PY'
+import json, pathlib, sys
+idx_path, js_path, html_path, css_path = map(pathlib.Path, sys.argv[1:])
+entries = json.loads(idx_path.read_text(encoding='utf-8'))
+by = {(e['name'], e['section']): e for e in entries}
+m = by[('memcpy', '3')]
+assert 'memmove' in m['aliases']
+assert 'string.h' in m['headers']
+assert 'size_t' in m['types']
+assert 'NULL' in m['constants']
+assert 'memcpy' in m['functions']
+assert m['description'] == 'copy bytes between memory areas'
+js = js_path.read_text(encoding='utf-8')
+html = html_path.read_text(encoding='utf-8')
+css = css_path.read_text(encoding='utf-8')
+assert '/search/search.js' in html
+assert '/search/index.json' in js
+for blob in (js, html, css):
+    assert 'http://' not in blob and 'https://' not in blob
+for forbidden in ('@import', '@font-face', 'animation:', 'transition:', 'gradient', 'url(http'):
+    assert forbidden not in css, forbidden
+assert 'fetch(\'/search/index.json\')' in js
+assert 'font-family' in css
+PY
+if [ $? -eq 0 ]; then
+    ok "search page is local, searchable metadata is complete, and CSS is local/restrained"
+else
+    bad "search page is local, searchable metadata is complete, and CSS is local/restrained"
+fi
+
+# Error pages are generated and styled locally.
+expect_contains "404 error page is manual-site specific" "$PUB_SITE/404.html" 'Return to the manual page index.'
+expect_contains "404 error page uses local stylesheet" "$PUB_SITE/404.html" '/static/pub.css'
+expect_contains "50x error page is manual-site specific" "$PUB_SITE/50x.html" 'manual page server'
+expect_contains "50x error page uses local stylesheet" "$PUB_SITE/50x.html" '/static/pub.css'
+
+# Deterministic repeated build.
+cp -R "$PUB_SITE" "$B/site-first"
+"$PUB" build >"$TMP/out" 2>"$TMP/err"
+if [ $? -eq 0 ] && diff -r "$B/site-first" "$PUB_SITE" >"$TMP/diff" 2>&1; then
+    ok "repeated build produces identical site output"
+else
+    bad "repeated build produces identical site output" "$(cat "$TMP/diff")"
+fi
+
+# Status and deploy.
+"$PUB" status >"$TMP/out" 2>"$TMP/err"
+expect_contains "status reports data path" "$TMP/out" "data:        $PUB_DATA"
+expect_contains "status reports site path" "$TMP/out" "site:        $PUB_SITE"
+expect_contains "status reports collection count" "$TMP/out" "collections: 1"
+expect_contains "status reports page count" "$TMP/out" "pages:       11"
+expect_contains "status reports built site" "$TMP/out" "built site:  yes"
+expect_contains "status reports metadata" "$TMP/out" "metadata:    yes"
+expect_contains "status reports mandoc path" "$TMP/out" "mandoc:"
+expect_ok "deploy rebuilds successful site" "$PUB" deploy
+expect_file "deploy leaves site index in place" "$PUB_SITE/index.html"
+
+# ---------------------------------------------------------------------------
+# New page creation and validation
+# ---------------------------------------------------------------------------
+
+N="$TMP/new"
+export PUB_DATA="$N/data"
+export PUB_SITE="$N/site"
+mkdir -p "$N/pages"
+expect_ok "new creates section 2 template" "$PUB" new mycall 2 --dir "$N/pages"
+expect_file "new writes expected filename" "$N/pages/mycall.2"
+cp "$N/pages/mycall.2" "$N/mycall.first"
+expect_fail "new never overwrites an existing page" "$PUB" new mycall 2 --dir "$N/pages"
+check_cmd "new failed overwrite leaves content unchanged" cmp -s "$N/pages/mycall.2" "$N/mycall.first"
+expect_fail "new rejects invalid page name" "$PUB" new '../bad' 2 --dir "$N/pages"
+expect_fail "new rejects invalid section" "$PUB" new badpage 99 --dir "$N/pages"
+expect_ok "new supports Posix 3p section" "$PUB" new posixcall 3p --dir "$N/pages"
+check_cmd "new template passes source check" "$PUB" check "$N/pages/mycall.2"
+check_cmd "new 3p template passes source check" "$PUB" check "$N/pages/posixcall.3p"
+expect_ok "import newly created pages" "$PUB" import "$N/pages" --name newcol
+expect_ok "build site with newly created pages" "$PUB" build
+expect_file "new page route rendered" "$PUB_SITE/man/mycall.2/index.html"
+expect_file "new 3p page route rendered" "$PUB_SITE/man/posixcall.3p/index.html"
+expect_contains "new page template content rendered" "$PUB_SITE/man/mycall.2/index.html" 'short description'
+
+# Source check error handling and CLI error handling.
+cat >"$N/bad.3" <<'EOF'
+.Dd January 1, 2027
+.Dt BAD 3
+.Os TestOS
+.Sh NAME
+.Nm bad
+.Nd broken page
+.Sh SYNOPSIS
+.Bl -tag
+EOF
+printf 'not a manual\n' >"$N/garbage.3"
+printf '\000\001\002' >"$N/binary.3"
+expect_fail "check rejects malformed mdoc" "$PUB" check "$N/bad.3"
+expect_fail "check rejects non-manual source" "$PUB" check "$N/garbage.3"
+expect_fail "check rejects binary source" "$PUB" check "$N/binary.3"
+expect_fail "check rejects unrecognized filename" "$PUB" check "$N/pages/mycall.2.raw"
+
+# ---------------------------------------------------------------------------
+# Safety, malformed input, symlinks, redirects, duplicates, and preservation
+# ---------------------------------------------------------------------------
+
+S="$TMP/safety"
+mkdir -p "$S/src/man3" "$S/src/man2" "$S/src/other" "$S/outside" "$S/data/repos/oldclone" "$S/data/index"
+printf 'old clone data\n' >"$S/data/repos/oldclone/file.txt"
+printf 'old index data\n' >"$S/data/index/table"
+printf '{"collections": [], "old_setting": {"keep": true}}\n' >"$S/data/config.json"
+copy_fixture "$S/src"
+
+# Safe and unsafe symlinks.
+ln -s memcpy.3 "$S/src/man3/linkok.3"
+ln -s /etc/passwd "$S/src/man3/linkescape.3"
+ln -s not-there.3 "$S/src/man3/linkbroken.3"
+ln -s ../man2 "$S/src/man3/linkdir.3"
+
+# Safe redirect chains and unsafe redirects.
+printf '.so man3/memcpy.3\n' >"$S/src/man3/redirect.3"
+printf '.so man3/redirect.3\n' >"$S/src/man3/redirect2.3"
+printf '.so man3/cycb.3\n' >"$S/src/man3/cyca.3"
+printf '.so man3/cyca.3\n' >"$S/src/man3/cycb.3"
+printf '.Dd January 1, 2027\n.Dt OUT 3\n.Os TestOS\n.Sh NAME\n.Nm out\n.Nd outside page\n' >"$S/outside/outside.3"
+printf '.so ../outside/outside.3\n' >"$S/src/man3/escape.3"
+printf '.so %s/outside/outside.3\n' "$S" >"$S/src/man3/escapeabs.3"
+printf '.so missing.3\n' >"$S/src/man3/missingtarget.3"
+
+# Malformed, binary, and corrupted compressed inputs.
+printf '\000\001\002binary' >"$S/src/man3/binary.3"
+: >"$S/src/man3/empty.3"
+printf 'not a manual page\n' >"$S/src/man3/garbage.3"
+printf '\037\213\010\000broken' >"$S/src/man3/corrupt.3.gz"
+printf '.Dd January 1, 2027\n.Dt BAD 3\n.Os TestOS\n.Sh NAME\n.Nm bad\n.Nd bad\n.Sh SYNOPSIS\n.Bl -tag\n' >"$S/src/man3/broken.3"
+
+# Duplicate within one collection: uncompressed must win.
+printf '.Dd January 1, 2027\n.Dt DUP 3\n.Os TestOS\n.Sh NAME\n.Nm dup\n.Nd plain duplicate wins\n' >"$S/src/man3/dup.3"
+printf '.Dd January 1, 2027\n.Dt DUP 3\n.Os TestOS\n.Sh NAME\n.Nm dup\n.Nd compressed duplicate loses\n' >"$S/src/man3/dup.raw"
+py_compress gz "$S/src/man3/dup.raw" "$S/src/man3/dup.3.gz"
+rm "$S/src/man3/dup.raw"
+
+# Two pages sharing an alias, to exercise alias collision reporting.
+printf '.Dd January 1, 2027\n.Dt ALIASONE 3\n.Os TestOS\n.Sh NAME\n.Nm aliasone ,\n.Nm sharedalias\n.Nd first alias page\n' >"$S/src/man3/aliasone.3"
+printf '.Dd January 1, 2027\n.Dt ALIASTWO 3\n.Os TestOS\n.Sh NAME\n.Nm aliastwo ,\n.Nm sharedalias\n.Nd second alias page\n' >"$S/src/man3/aliastwo.3"
+
+# Arbitrary subdirectories and hidden files are ignored.
+printf '.Dd January 1, 2027\n.Dt HIDDEN 3\n.Os TestOS\n.Sh NAME\n.Nm hidden\n.Nd ignored\n' >"$S/src/other/ignored.3"
+printf '.Dd January 1, 2027\n.Dt GDOT 3\n.Os TestOS\n.Sh NAME\n.Nm gdot\n.Nd dot\n' >"$S/src/.hidden.3"
+
+export PUB_DATA="$S/data"
+export PUB_SITE="$S/site"
+"$PUB" import "$S/src" --name safety --title "Safety Collection" >"$TMP/out" 2>"$TMP/err"
+if [ $? -eq 0 ]; then
+    ok "safety collection imports with warnings and skips"
+else
+    bad "safety collection imports with warnings and skips" "$(cat "$TMP/err")"
+fi
+for needle in \
+    'unsafe symlink skipped: man3/linkescape.3' \
+    'broken symlink skipped: man3/linkbroken.3' \
+    'unsafe redirect skipped: man3/escape.3' \
+    'unsafe redirect skipped: man3/escapeabs.3' \
+    'redirect cycle' \
+    'redirect target not found' \
+    'binary data' \
+    'empty file' \
+    'not a man(7) or mdoc(7) manual source' \
+    'cannot read' \
+    'collision dup(3): kept man3/dup.3, skipped man3/dup.3.gz'; do
+    expect_contains "import warning/collision reported: $needle" "$TMP/err" "$needle"
+done
+"$PUB" build >"$TMP/out" 2>"$TMP/err"
+if [ $? -eq 0 ]; then
+    ok "build succeeds despite skipped invalid inputs"
+else
+    bad "build succeeds despite skipped invalid inputs" "$(cat "$TMP/err")"
+fi
+expect_file "safe symlink page rendered" "$S/site/man/linkok.3/index.html"
+expect_file "safe redirect page rendered" "$S/site/man/redirect.3/index.html"
+expect_file "safe redirect chain page rendered" "$S/site/man/redirect2.3/index.html"
+expect_no_file "unsafe symlink page absent" "$S/site/man/linkescape.3/index.html"
+expect_no_file "broken symlink page absent" "$S/site/man/linkbroken.3/index.html"
+expect_no_file "unsafe redirect page absent" "$S/site/man/escape.3/index.html"
+expect_no_file "unsafe absolute redirect page absent" "$S/site/man/escapeabs.3/index.html"
+expect_no_file "cycle page absent" "$S/site/man/cyca.3/index.html"
+expect_no_file "missing redirect target page absent" "$S/site/man/missingtarget.3/index.html"
+expect_no_file "binary page absent" "$S/site/man/binary.3/index.html"
+expect_no_file "empty page absent" "$S/site/man/empty.3/index.html"
+expect_no_file "garbage page absent" "$S/site/man/garbage.3/index.html"
+expect_no_file "corrupt compressed page absent" "$S/site/man/corrupt.3/index.html"
+expect_no_file "broken mdoc page absent" "$S/site/man/broken.3/index.html"
+expect_no_file "ignored arbitrary dir page absent" "$S/site/man/ignored.3/index.html"
+expect_no_file "hidden top-level page absent" "$S/site/man/hidden.3/index.html"
+expect_contains "uncompressed duplicate source chosen" "$S/site/man/dup.3/index.html" 'plain duplicate wins'
+expect_not_contains "compressed duplicate not used" "$S/site/man/dup.3/index.html" 'compressed duplicate loses'
+expect_contains "safe redirect renders target content" "$S/site/man/redirect.3/index.html" 'copy bytes between memory areas'
+expect_contains "redirect metadata recorded" "$S/site/man/redirect.3/index.html" '<span>source: man3/redirect.3</span>'
+
+# Existing unrelated data under PUB_DATA is preserved.
+expect_file "existing repo clone preserved" "$S/data/repos/oldclone/file.txt"
+expect_file "existing old index preserved" "$S/data/index/table"
+expect_contains "existing config keys preserved" "$S/data/config.json" '"old_setting"'
+
+python3 - "$S/data/metadata/index.json" "$S/data/collections/safety/manifest.json" <<'PY'
+import json, pathlib, sys
+meta = json.loads(pathlib.Path(sys.argv[1]).read_text(encoding='utf-8'))
+manifest = json.loads(pathlib.Path(sys.argv[2]).read_text(encoding='utf-8'))
+pages = {(p['name'], p['section']): p for p in meta['pages']}
+assert pages[('linkok', '3')]['symlink'] is True
+assert pages[('redirect', '3')]['redirect_to'] == 'man3/memcpy.3'
+assert pages[('redirect2', '3')]['redirect_to'] == 'man3/redirect.3'
+assert pages[('dup', '3')]['description'] == 'plain duplicate wins'
+assert any(c['name'] == 'dup' and 'dup.3.gz' in c['skipped'] for c in meta['collisions'])
+assert any(c['name'] == 'dup' and c['kept'] == 'man3/dup.3' for c in manifest['collisions'])
+assert any(a['name'] == 'sharedalias' and a['section'] == '3' for a in meta['alias_collisions'])
+assert any('unsafe redirect' in w for w in meta['warnings'])
+assert any('unsafe symlink' in w for w in meta['warnings'])
+PY
+if [ $? -eq 0 ]; then
+    ok "safety metadata records collisions, warnings, symlinks, and redirects"
+else
+    bad "safety metadata records collisions, warnings, symlinks, and redirects"
+fi
+expect_contains "build reports alias collision" "$TMP/err" 'alias collision'
+expect_fail "check exits nonzero when warnings are recorded" "$PUB" check
+"$PUB" status >"$TMP/out" 2>"$TMP/err"
+expect_contains "status reports collisions" "$TMP/out" "collisions:  1"
+if "$PUB" list >"$TMP/out" 2>"$TMP/err" && grep -q 'safety' "$TMP/out"; then
+    ok "list includes safety collection"
+else
+    bad "list includes safety collection"
+fi
+expect_contains "source outside directory was not imported" "$S/outside/outside.3" 'outside page'
+
+# ---------------------------------------------------------------------------
+# Cross-collection precedence and deterministic collisions
+# ---------------------------------------------------------------------------
+
+C="$TMP/cross"
+export PUB_DATA="$C/data"
+export PUB_SITE="$C/site"
+make_page() {
+    dir=$1
+    name=$2
+    section=$3
+    desc=$4
+    mkdir -p "$dir/man$section"
+    cat >"$dir/man$section/$name.$section" <<EOF
+.Dd January 1, 2027
+.Dt $(printf '%s' "$name" | tr '[:lower:]' '[:upper:]') $section
+.Os TestOS
+.Sh NAME
+.Nm $name
+.Nd $desc
+EOF
+}
+make_page "$C/adir" order 3 "from alpha slug"
+make_page "$C/zdir" order 3 "from zeta slug"
+make_page "$C/lowdir" prio 3 "from low priority"
+make_page "$C/highdir" prio 3 "from high priority"
+expect_ok "import zcol at default priority" "$PUB" import "$C/zdir" --name zcol
+expect_ok "import acol at default priority" "$PUB" import "$C/adir" --name acol
+expect_ok "import low collection at priority 20" "$PUB" import "$C/lowdir" --name lowcol --priority 20
+expect_ok "import high collection at priority 10" "$PUB" import "$C/highdir" --name highcol --priority 10
+expect_ok "build cross-collection catalog" "$PUB" build
+expect_contains "slug lexical tiebreak selects acol" "$C/site/man/order.3/index.html" 'from alpha slug'
+expect_contains "lower numeric priority wins" "$C/site/man/prio.3/index.html" 'from high priority'
+expect_fail "check reports cross-collection collision warnings" "$PUB" check
+expect_ok "reimport low collection with better priority" "$PUB" import "$C/lowdir" --name lowcol --priority 5
+expect_ok "rebuild after priority change" "$PUB" build
+expect_contains "new priority winner replaces page" "$C/site/man/prio.3/index.html" 'from low priority'
+python3 - "$C/data/metadata/index.json" <<'PY'
+import json, pathlib, sys
+meta = json.loads(pathlib.Path(sys.argv[1]).read_text(encoding='utf-8'))
+cols = meta['collisions']
+assert any(c['name'] == 'order' and c['kept'].startswith('acol/') and c['skipped'].startswith('zcol/') for c in cols), cols
+assert any(c['name'] == 'prio' and c['kept'].startswith('lowcol/') and c['skipped'].startswith('highcol/') for c in cols), cols
+PY
+if [ $? -eq 0 ]; then
+    ok "cross-collection collisions are deterministic and recorded"
+else
+    bad "cross-collection collisions are deterministic and recorded"
+fi
+
+# ---------------------------------------------------------------------------
+# Atomic failure behavior
+# ---------------------------------------------------------------------------
+
+A="$TMP/atomic"
+export PUB_DATA="$A/data"
+export PUB_SITE="$A/site"
+copy_fixture "$A/src"
+expect_ok "import atomic test collection" "$PUB" import "$A/src" --name atomic
+expect_ok "initial atomic test build" "$PUB" build
+cp "$A/site/index.html" "$A/index.before"
+cp "$A/data/metadata/index.json" "$A/metadata.before"
+cp "$A/data/pages/atomic/memcpy.3" "$A/memcpy.before"
+printf 'broken input without mandatory macros\n' >"$A/data/pages/atomic/memcpy.3"
+"$PUB" build >"$TMP/out" 2>"$TMP/err"
+if [ $? -ne 0 ]; then
+    ok "build fails on corrupted managed source"
+else
+    bad "build fails on corrupted managed source"
+fi
+check_cmd "failed build preserves previous site" cmp -s "$A/site/index.html" "$A/index.before"
+check_cmd "failed build preserves previous metadata" cmp -s "$A/data/metadata/index.json" "$A/metadata.before"
+if ls "$A"/."$(basename "$A/site")".build.* >/dev/null 2>&1; then
+    bad "failed build removes staging directory"
+else
+    ok "failed build removes staging directory"
+fi
+rm "$A/data/pages/atomic/memcpy.3"
+expect_fail "build fails when managed source is missing" "$PUB" build
+check_cmd "missing source failure preserves previous site" cmp -s "$A/site/index.html" "$A/index.before"
+cp "$A/memcpy.before" "$A/data/pages/atomic/memcpy.3"
+expect_ok "restoring source allows build again" "$PUB" build
+
+# Archive check detects corrupt manifest and missing source.
+BROKEN="$TMP/checkbroken"
+export PUB_DATA="$BROKEN/data"
+export PUB_SITE="$BROKEN/site"
+copy_fixture "$BROKEN/src"
+expect_ok "import archive for corruption checks" "$PUB" import "$BROKEN/src" --name broken
+cp "$BROKEN/data/collections/broken/manifest.json" "$BROKEN/manifest.before"
+printf '{not json\n' >"$BROKEN/data/collections/broken/manifest.json"
+expect_fail "check rejects corrupt manifest" "$PUB" check
+cp "$BROKEN/manifest.before" "$BROKEN/data/collections/broken/manifest.json"
+rm "$BROKEN/data/pages/broken/memcpy.3"
+expect_fail "check rejects missing managed source" "$PUB" check
+
+# Import failure (no valid pages) leaves existing configuration unchanged.
+BADIMP="$TMP/badimport"
+export PUB_DATA="$BADIMP/data"
+export PUB_SITE="$BADIMP/site"
+mkdir -p "$BADIMP/empty" "$BADIMP/data"
+printf 'ignored\n' >"$BADIMP/empty/notes.txt"
+printf '{"collections": [], "keep": "me"}\n' >"$BADIMP/data/config.json"
+expect_fail "import of directory with no valid pages fails" "$PUB" import "$BADIMP/empty" --name emptycol
+expect_contains "failed import leaves config unchanged" "$BADIMP/data/config.json" '"keep": "me"'
+expect_no_file "failed import does not register collection" "$BADIMP/data/collections/emptycol/manifest.json"
+
+# ---------------------------------------------------------------------------
+# Remove, deploy, and empty-state status
+# ---------------------------------------------------------------------------
+
+R="$TMP/remove"
+export PUB_DATA="$R/data"
+export PUB_SITE="$R/site"
+copy_fixture "$R/src"
+mkdir -p "$R/other/man3"
+printf '.Dd January 1, 2027\n.Dt OTHER 3\n.Os TestOS\n.Sh NAME\n.Nm other\n.Nd other page\n' >"$R/other/man3/other.3"
+expect_ok "import primary collection" "$PUB" import "$R/src" --name primary
+expect_ok "import second collection" "$PUB" import "$R/other" --name other
+expect_ok "build with two collections" "$PUB" build
+expect_file "second collection page present before remove" "$R/site/man/other.3/index.html"
+expect_ok "remove second collection" "$PUB" remove other
+expect_no_file "removed collection manifest deleted" "$R/data/collections/other/manifest.json"
+expect_no_file "removed collection pages deleted" "$R/data/pages/other/other.3"
+expect_file "removed collection source directory untouched" "$R/other/man3/other.3"
+expect_file "primary collection remains after remove" "$R/data/pages/primary/memcpy.3"
+"$PUB" list >"$TMP/out" 2>"$TMP/err"
+expect_contains "list after remove retains primary" "$TMP/out" "primary"
+expect_not_contains "list after remove excludes other" "$TMP/out" "other"
+expect_ok "rebuild after remove" "$PUB" build
+expect_no_file "removed page no longer in rebuilt site" "$R/site/man/other.3/index.html"
+expect_file "remaining page still in rebuilt site" "$R/site/man/memcpy.3/index.html"
+
+# Empty state status does not require data to exist.
+EMPTY="$TMP/emptystate"
+env PUB_DATA="$EMPTY/data" PUB_SITE="$EMPTY/site" "$PUB" status >"$TMP/out" 2>"$TMP/err"
+expect_contains "empty status reports zero collections" "$TMP/out" "collections: 0"
+expect_contains "empty status reports unbuilt site" "$TMP/out" "built site:  no"
+
+# ---------------------------------------------------------------------------
+# Nginx configuration checks (static, plus optional nginx -t with log dir)
+# ---------------------------------------------------------------------------
+
+NC="$ROOT/nginx/pub.conf"
+for pattern in \
+    'listen 8080;' \
+    'root /srv/pub;' \
+    'charset utf-8;' \
+    'default_type text/html;' \
+    'autoindex off;' \
+    'X-Content-Type-Options "nosniff" always;' \
+    'X-Frame-Options "SAMEORIGIN" always;' \
+    'Referrer-Policy "no-referrer" always;' \
+    'Content-Security-Policy' \
+    'location ~ /\.' \
+    'deny all;' \
+    'request_uri' \
+    'error_page 404 /404.html;' \
+    'error_page 500 502 503 504 /50x.html;' \
+    'try_files $uri' \
+    'application/json' \
+    'text/css' \
+    'application/javascript'; do
+    expect_contains "nginx config contains: $pattern" "$NC" "$pattern"
+done
+expect_contains "nginx config denies internal data path names" "$NC" 'collections|metadata|pages'
+expect_contains "nginx config explains configurable root" "$NC" 'root /srv/pub;'
+
+if command -v nginx >/dev/null 2>&1; then
+    NG="$TMP/nginx"
+    mkdir -p "$NG/logs/body" "$NG/logs/proxy" "$NG/logs/fastcgi" \
+        "$NG/logs/uwsgi" "$NG/logs/scgi" "$NG/root"
+    cp -R "$PUB_SITE/." "$NG/root/"
+    sed "s|root /srv/pub;|root $NG/root;|" "$NC" >"$NG/pub.conf"
+    if [ -f /etc/nginx/mime.types ]; then
+        MIME="include /etc/nginx/mime.types;"
+    else
+        MIME="types { text/html html; text/css css; application/javascript js; application/json json; }"
+    fi
+    cat >"$NG/nginx.conf" <<EOF
+error_log $NG/logs/error.log;
+pid $NG/logs/nginx.pid;
+events {}
+http {
+    $MIME
+    access_log $NG/logs/access.log;
+    client_body_temp_path $NG/logs/body;
+    proxy_temp_path $NG/logs/proxy;
+    fastcgi_temp_path $NG/logs/fastcgi;
+    uwsgi_temp_path $NG/logs/uwsgi;
+    scgi_temp_path $NG/logs/scgi;
+    include $NG/pub.conf;
+}
+EOF
+    if nginx -t -p "$NG" -c "$NG/nginx.conf" >"$TMP/out" 2>"$TMP/err"; then
+        ok "nginx -t validates generated server config"
+    else
+        bad "nginx -t validates generated server config" "$(cat "$TMP/err")"
+    fi
+else
+    skip "nginx -t not run (nginx not installed; config checked statically)"
+fi
+
+# Error page files exist in the repository and built site.
+expect_file "repository 404 error page exists" "$ROOT/www/404.html"
+expect_file "repository 50x error page exists" "$ROOT/www/50x.html"
+
+# ---------------------------------------------------------------------------
+# Summary
+# ---------------------------------------------------------------------------
+
+printf '\n%d passed, %d failed, %d skipped\n' "$PASS" "$FAIL" "$SKIP"
+if [ "$FAIL" -ne 0 ]; then
+    exit 1
+fi
+if [ "$PASS" -eq 0 ]; then
+    exit 1
+fi
+exit 0

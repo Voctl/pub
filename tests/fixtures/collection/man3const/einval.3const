@@ -1,0 +1,11 @@
+.Dd January 1, 2027
+.Dt EINVAL 3const
+.Os TestOS 1.0
+.Sh NAME
+.Nm EINVAL
+.Nd invalid argument
+.Sh SYNOPSIS
+.In errno.h
+.Sh DESCRIPTION
+.Dv EINVAL
+is returned when an argument is invalid.

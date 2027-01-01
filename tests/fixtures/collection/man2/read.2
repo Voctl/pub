@@ -1,0 +1,36 @@
+.Dd January 1, 2027
+.Dt READ 2
+.Os TestOS 1.0
+.Sh NAME
+.Nm read
+.Nd read from a file descriptor
+.Sh SYNOPSIS
+.In unistd.h
+.Ft ssize_t
+.Fn read "int fd" "void *buf" "size_t count"
+.Sh DESCRIPTION
+The
+.Fn read
+system call reads up to
+.Fa count
+bytes from
+.Fa fd
+into
+.Fa buf .
+.Sh RETURN VALUES
+On success,
+.Fn read
+returns the number of bytes read.
+On error, -1 is returned and
+.Va errno
+is set.
+.Sh ERRORS
+.Bl -tag -width Er
+.It Bq Er EBADF
+The descriptor is not open for reading.
+.It Bq Er EINVAL
+The argument is invalid.
+.El
+.Sh SEE ALSO
+.Xr read 3 ,
+.Xr open 2

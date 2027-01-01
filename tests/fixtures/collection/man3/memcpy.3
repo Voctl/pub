@@ -1,0 +1,50 @@
+.Dd January 1, 2027
+.Dt MEMCPY 3
+.Os TestOS 1.0
+.Sh NAME
+.Nm memcpy ,
+.Nm memmove
+.Nd copy bytes between memory areas
+.Sh SYNOPSIS
+.In string.h
+.Ft void *
+.Fn memcpy "void *dest" "const void *src" "size_t n"
+.Ft void *
+.Fn memmove "void *dest" "const void *src" "size_t n"
+.Sh DESCRIPTION
+The
+.Fn memcpy
+function copies
+.Fa n
+bytes from
+.Fa src
+to
+.Fa dest .
+The type
+.Vt size_t
+is used for lengths, and
+.Dv NULL
+is a valid pointer value. See
+.Xr read 2 ,
+.Xr fprintf 3 ,
+.Xr free 3 ,
+and
+.Xr missing 9 .
+.Bl -column "Argument" "Meaning"
+.It "dest" "destination buffer"
+.It "src" "source buffer"
+.El
+.Sh EXAMPLES
+.Bd -literal -offset indent
+#include <string.h>
+memcpy(dst, src, len);
+.Ed
+.Sh ERRORS
+.Bl -tag -width Er
+.It Bq Er EINVAL
+An argument was invalid.
+.El
+.Sh AUTHORS
+.An Test Author
+.Sh HISTORY
+The function first appeared in TestOS.

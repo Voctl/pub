@@ -1,0 +1,26 @@
+.TH PRINTF 3 "January 1, 2027" "TestOS 1.0" "Library Functions Manual"
+.SH NAME
+printf, fprintf, sprintf \- formatted output conversion
+.SH SYNOPSIS
+.nf
+#include <stdio.h>
+int printf(const char *format, ...);
+int fprintf(FILE *stream, const char *format, ...);
+.fi
+.SH DESCRIPTION
+The
+.B printf
+function writes output to standard output.
+The
+.B fprintf
+function writes to a stream. See
+.BR memcpy (3)
+and
+.BR missing (3).
+.SH EXAMPLES
+.nf
+printf("%d", 42);
+.fi
+.SH SEE ALSO
+.BR memcpy (3),
+.BR printf (3)

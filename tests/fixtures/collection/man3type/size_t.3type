@@ -1,0 +1,11 @@
+.Dd January 1, 2027
+.Dt SIZE_T 3type
+.Os TestOS 1.0
+.Sh NAME
+.Nm size_t
+.Nd unsigned size type
+.Sh SYNOPSIS
+.In stddef.h
+.Sh DESCRIPTION
+.Vt size_t
+is an unsigned integer type used for object sizes.

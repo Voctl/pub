@@ -1,0 +1,16 @@
+.Dd January 1, 2027
+.Dt READ 3
+.Os TestOS 1.0
+.Sh NAME
+.Nm read
+.Nd read bytes from a stream
+.Sh SYNOPSIS
+.In stdio.h
+.Ft ssize_t
+.Fn read "int fd" "void *buf" "size_t count"
+.Sh DESCRIPTION
+The
+.Fn read
+library function reads bytes from a stream.
+.Sh SEE ALSO
+.Xr read 2

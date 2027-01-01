@@ -1,41 +1,130 @@
 pub
 ===
 
-Static source cross-reference site. HTML and CSS only.
+`pub` is a small, C-focused static UNIX manual page archive.  It imports
+mdoc and traditional man sources from local collections, validates them with
+mandoc, renders a static HTML site, and serves it with nginx on port 8080.
 
-Setup
------
+The implementation uses only the Python standard library, POSIX shell, and
+mandoc.  There is no database, web framework, build system, or external API.
+The generated site uses local CSS and a small local JavaScript search page.
 
-    doas apk add python3 py3-pygments git ctags nginx
+Requirements
+------------
 
-GNU GLOBAL is optional. If `global` and `gtags` are installed, they are used
-for C/C++ references. Otherwise a built-in lexical pass is used.
+- Python 3
+- mandoc (`mandoc -Thtml` and `mandoc -Tlint`)
+- POSIX shell
+- nginx for serving the built site
+- `gzip`, `bzip2`, and `xz` content is read by `pub` with Python's standard
+  library; the command-line tools are not required to import compressed pages
 
-Data lives in /srv/pub-data and the generated site in /srv/pub:
+Quick start
+-----------
 
-    mkdir -p /srv/pub-data /srv/pub
-    doas cp nginx/pub.conf /etc/nginx/http.d/pub.conf
-    doas nginx -t && doas nginx
-
-Usage
------
-
-    ./scripts/pub add myproject https://example.com/repo.git
-    ./scripts/pub deploy myproject
+    ./scripts/pub import tests/fixtures/collection --name base --title "Base Manuals"
     ./scripts/pub list
+    ./scripts/pub build
+    ./scripts/pub whatis memcpy
+    ./scripts/pub search "string.h"
     ./scripts/pub status
 
-Or step by step:
+By default data lives in `$HOME/.local/share/pub-data` and the generated site
+in `$HOME/.local/share/pub-site`.  Override them with `PUB_DATA` and
+`PUB_SITE`.  Internal configuration defaults to `$PUB_DATA/config.json` and
+can be overridden with `PUB_CONFIG`.
 
-    ./scripts/pub update myproject
-    ./scripts/pub index myproject
-    ./scripts/pub render
+Create a starter page and validate it:
 
-Files
------
+    ./scripts/pub new mycall 2 --dir ./my-pages
+    ./scripts/pub check ./my-pages/mycall.2
 
-    scripts/pub          command line entry point
-    scripts/pub-config   config file handling
-    scripts/pub-index    index one repository
-    scripts/pub-render   generate the static site
-    nginx/pub.conf       nginx site config
+Command line
+------------
+
+    pub import <directory> [--name SLUG] [--title TITLE]
+                           [--description TEXT] [--priority N]
+    pub remove <collection>
+    pub list
+    pub build
+    pub deploy
+    pub search <query> [--section SECTION]
+    pub whatis <name> [--section SECTION]
+    pub status
+    pub check [FILE ...]
+    pub new <name> <section> [--dir DIRECTORY]
+
+- `import` scans `directory` for manual files at the top level and under
+  conventional `man<section>` directories, validates each source, copies the
+  decoded text into the managed data store, and records a manifest.
+- `remove` unregisters a collection and deletes its managed copies; it never
+  touches the original source directory.
+- `build` renders the complete static site into a temporary directory and
+  swaps it into `PUB_SITE` only after every page succeeds.  A failed build
+  leaves the previous successful site in place.
+- `deploy` is the build command intended for publishing the nginx root.
+- `search` performs an AND search over names, aliases, descriptions,
+  sections, headers, types, constants, functions, and manual titles.
+- `whatis` performs an exact case-insensitive name or alias lookup.  It exits
+  nonzero when no page matches.
+- `check` validates source files or the managed archive and exits nonzero on
+  errors, recorded warnings, collisions, or alias collisions.
+- `new` creates a starter mdoc page and never overwrites an existing file.
+
+Collection layout
+-----------------
+
+A collection is any local directory containing manual files named
+`name.section` (optionally with `.gz`, `.bz2`, or `.xz`) either at the top
+level or in `man<section>` subdirectories.  Sections 2 and 3 are the focus,
+along with the POSIX and C extensions `3p`, `3type`, `3const`, and `3head`.
+See [docs/collections.md](docs/collections.md) for symlink, redirect,
+collision, and precedence rules.
+
+Website routes
+--------------
+
+    /                         home page
+    /sections/                all populated sections
+    /section/<section>/       alphabetical section index
+    /man/<name>.<section>/    rendered manual page
+    /search/                  local search page
+
+The same name in different sections is a distinct page.  Local `.Xr`
+references become links only when the target exists in the catalog; missing
+targets remain ordinary text.  Alias names get redirect pages with a
+canonical link to the primary page.
+
+Repository layout
+-----------------
+
+    scripts/pub          POSIX shell entry point
+    scripts/pub.py       implementation, renderer, and metadata manager
+    pub                  repo-root launcher
+    www/                 static 404 and 50x error pages
+    nginx/pub.conf       nginx server block for port 8080
+    tests/run-tests      deterministic test suite with small fixtures
+    docs/                architecture, installation, collections, authoring,
+                         hosting, and security documentation
+
+Testing
+-------
+
+    sh tests/run-tests
+    make check
+
+Tests create isolated temporary data and site directories and do not modify
+the real `PUB_DATA`, `PUB_SITE`, or source trees.  The nginx configuration is
+checked statically; when an `nginx` binary is available the test creates a
+temporary log directory and runs `nginx -t`, otherwise it reports the check
+as skipped.
+
+Documentation
+-------------
+
+- [Architecture](docs/architecture.md)
+- [Installation](docs/install.md)
+- [Collections](docs/collections.md)
+- [Writing manual pages](docs/writing-manpages.md)
+- [Hosting and nginx](docs/hosting.md)
+- [Security](docs/security.md)

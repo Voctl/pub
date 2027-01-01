@@ -1,0 +1,12 @@
+.Dd January 1, 2027
+.Dt STDIO 3head
+.Os TestOS 1.0
+.Sh NAME
+.Nm stdio.h
+.Nd standard input and output definitions
+.Sh SYNOPSIS
+.In stdio.h
+.Sh DESCRIPTION
+The
+.In stdio.h
+header declares standard input and output interfaces.
